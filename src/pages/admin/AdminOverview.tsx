@@ -1,11 +1,15 @@
 import React, { useMemo } from 'react';
 import {
   Briefcase,
+  Calendar,
   CheckCircle2,
   Clock,
   FilePlus2,
   FileText,
+  Gift,
   Layers,
+  ShieldAlert,
+  Timer,
   Users,
   XCircle,
   AlertTriangle,
@@ -28,12 +32,12 @@ import {
 } from 'recharts';
 import { useApp } from '../../context/AppContext';
 import { computeAnalytics, getPortalStats } from '../../services/analyticsService';
-import { formatDate } from '../../utils/format';
+import { daysUntil, formatDate } from '../../utils/format';
 import { ApplicationStatusBadge } from '../../components/shared/StatusBadge';
 import { PageHeader, StatCard } from '../../components/ui';
 
 export const AdminOverview: React.FC = () => {
-  const { applications, jobs, usersPublic } = useApp();
+  const { applications, jobs, usersPublic, db } = useApp();
   const navigate = useNavigate();
 
   const stats = useMemo(() => {
@@ -50,6 +54,57 @@ export const AdminOverview: React.FC = () => {
   }, [applications, jobs]);
 
   const recentApps = useMemo(() => applications.slice(0, 6), [applications]);
+
+  const attentionItems = useMemo(() => {
+    const pendingApprovals = jobs.filter(
+      (j) => j.approvalStatus === 'Pending Review' || j.approvalStatus === 'Changes Requested',
+    ).length;
+    const expiringSoon = jobs.filter((j) => {
+      if (j.status !== 'Active') return false;
+      const d = daysUntil(j.deadline);
+      return d >= 0 && d <= 5;
+    }).length;
+    const scheduledInterviews = (db.interviews || []).filter((i) => i.status === 'Scheduled').length;
+    const awaitingOffers = (db.offers || []).filter((o) => o.status === 'Sent').length;
+
+    return [
+      {
+        label: 'Drafts Awaiting Approval',
+        count: pendingApprovals,
+        to: '/admin/jobs?status=Inactive',
+        icon: <ShieldAlert className="w-4 h-4" />,
+        tone: pendingApprovals > 0 ? 'terracotta' : 'muted',
+      },
+      {
+        label: 'Applications Pending Review',
+        count: stats.pendingApplications,
+        to: '/admin/applications?status=Pending',
+        icon: <Clock className="w-4 h-4" />,
+        tone: stats.pendingApplications > 0 ? 'terracotta' : 'muted',
+      },
+      {
+        label: 'Closing Within 5 Days',
+        count: expiringSoon,
+        to: '/admin/jobs?status=Active',
+        icon: <Timer className="w-4 h-4" />,
+        tone: expiringSoon > 0 ? 'terracotta' : 'muted',
+      },
+      {
+        label: 'Scheduled Interviews',
+        count: scheduledInterviews,
+        to: '/admin/pipeline',
+        icon: <Calendar className="w-4 h-4" />,
+        tone: scheduledInterviews > 0 ? 'emerald' : 'muted',
+      },
+      {
+        label: 'Sent Offers Awaiting Reply',
+        count: awaitingOffers,
+        to: '/admin/pipeline',
+        icon: <Gift className="w-4 h-4" />,
+        tone: awaitingOffers > 0 ? 'emerald' : 'muted',
+      },
+    ] as const;
+  }, [jobs, db.interviews, db.offers, stats.pendingApplications]);
 
   return (
     <div className="space-y-5">
@@ -132,6 +187,49 @@ export const AdminOverview: React.FC = () => {
           hint="Closed candidate decisions"
           onClick={() => navigate('/admin/applications?status=Rejected')}
         />
+      </div>
+
+      {/* Live Needs Attention Queue */}
+      <div className="cc-card p-4 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-sm font-extrabold">Needs Attention</h2>
+          <span className="text-[11px] text-charcoal-400">Live action queue</span>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+          {attentionItems.map((item) => (
+            <Link
+              key={item.label}
+              to={item.to}
+              className={`p-3 rounded-lg border transition-colors flex flex-col justify-between gap-1.5 ${
+                item.tone === 'terracotta'
+                  ? 'border-terracotta-200 dark:border-terracotta/40 bg-terracotta-50/60 dark:bg-terracotta/15 hover:bg-terracotta-50'
+                  : item.tone === 'emerald'
+                    ? 'border-emeraldBrand-200 dark:border-emeraldBrand/40 bg-emeraldBrand-50/60 dark:bg-emeraldBrand/15 hover:bg-emeraldBrand-50'
+                    : 'border-[#E4DFD4] dark:border-[#2C3530] bg-warm-50 dark:bg-[#141916] hover:bg-warm-100'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span
+                  className={
+                    item.tone === 'terracotta'
+                      ? 'text-terracotta'
+                      : item.tone === 'emerald'
+                        ? 'text-emeraldBrand'
+                        : 'text-charcoal-400'
+                  }
+                >
+                  {item.icon}
+                </span>
+                <span className="text-lg font-extrabold tabular-nums leading-none">
+                  {item.count}
+                </span>
+              </div>
+              <p className="text-[11px] font-semibold text-charcoal-700 dark:text-[#D0D7D3] leading-snug">
+                {item.label}
+              </p>
+            </Link>
+          ))}
+        </div>
       </div>
 
       {/* 4 Recharts Charts */}
