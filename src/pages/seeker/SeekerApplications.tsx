@@ -1,13 +1,14 @@
 import React, { useMemo, useState } from 'react';
-import { CheckCircle2, Eye, FileCheck2, Undo2, XCircle } from 'lucide-react';
+import { CheckCircle2, Download, Eye, FileCheck2, Undo2, XCircle } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
+import { buildApplicationsCsv } from '../../services/analyticsService';
 import {
   getRemarksForApplication,
   withdrawApplication,
 } from '../../services/applicationService';
 import { Application, ApplicationStatus } from '../../types';
-import { formatDate, formatDateTime } from '../../utils/format';
+import { downloadTextFile, formatDate, formatDateTime, todayDateString } from '../../utils/format';
 import { ApplicationStatusBadge } from '../../components/shared/StatusBadge';
 import { ConfirmDialog, EmptyState, Modal, PageHeader } from '../../components/ui';
 
@@ -133,9 +134,29 @@ export const SeekerApplications: React.FC = () => {
         title="My Applications"
         subtitle="Track every role you have applied to — statuses and remarks update automatically from admin reviews."
         actions={
-          <Link to="/seeker/jobs" className="cc-btn-primary py-1.5 text-xs">
-            Browse More Jobs
-          </Link>
+          <>
+            {myApps.length > 0 && (
+              <button
+                type="button"
+                className="cc-btn-secondary py-1.5 text-xs"
+                onClick={() => {
+                  const csv = buildApplicationsCsv(myApps);
+                  downloadTextFile(
+                    csv,
+                    `my-applications-${todayDateString()}.csv`,
+                    'text/csv;charset=utf-8;',
+                  );
+                  toast('success', 'Applications CSV exported', `${myApps.length} application row(s) exported.`);
+                }}
+              >
+                <Download className="w-3.5 h-3.5" />
+                Export CSV
+              </button>
+            )}
+            <Link to="/seeker/jobs" className="cc-btn-primary py-1.5 text-xs">
+              Browse More Jobs
+            </Link>
+          </>
         }
       />
 
