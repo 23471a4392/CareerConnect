@@ -11,6 +11,7 @@ import {
   Power,
   Search,
   Trash2,
+  Upload,
   Users,
   Briefcase,
 } from 'lucide-react';
@@ -25,10 +26,16 @@ import {
   cloneJob,
   deleteJob,
   filterJobs,
+  importJobsBatch,
   requestJobChanges,
   setJobStatus,
 } from '../../services/jobService';
 import { Job, JobCategory, JobStatus, JobType } from '../../types';
+import {
+  JOBS_IMPORT_TEMPLATE_CSV,
+  JobsImportParseResult,
+  parseJobsImportCsv,
+} from '../../utils/csvImport';
 import { downloadTextFile, formatDate, todayDateString } from '../../utils/format';
 import { PosterCanvasModal } from '../../components/shared/PosterCanvasModal';
 import { JobStatusBadge, JobTypeBadge } from '../../components/shared/StatusBadge';
@@ -55,6 +62,9 @@ export const AdminManageJobs: React.FC = () => {
   const [deleteTarget, setDeleteTarget] = useState<Job | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [importFileName, setImportFileName] = useState('');
+  const [importPreview, setImportPreview] = useState<JobsImportParseResult | null>(null);
   const [page, setPage] = useState(1);
 
   const appCounts = useMemo(() => {
@@ -109,6 +119,41 @@ export const AdminManageJobs: React.FC = () => {
     toast('success', 'Jobs CSV exported', `${filtered.length} job posting(s) exported.`);
   };
 
+  const handleDownloadImportTemplate = () => {
+    downloadTextFile(
+      JOBS_IMPORT_TEMPLATE_CSV,
+      'careerconnect-jobs-import-template.csv',
+      'text/csv;charset=utf-8;',
+    );
+    toast('info', 'Template downloaded', 'Fill rows and upload the CSV to import jobs as drafts.');
+  };
+
+  const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const text = await file.text();
+    setImportFileName(file.name);
+    setImportPreview(parseJobsImportCsv(text));
+    e.target.value = '';
+  };
+
+  const handleConfirmImport = () => {
+    if (!currentUser || !importPreview || importPreview.validRows.length === 0) return;
+    try {
+      const { created } = importJobsBatch(currentUser.id, importPreview.validRows);
+      setImportOpen(false);
+      setImportPreview(null);
+      setImportFileName('');
+      toast(
+        'success',
+        `Imported ${created.length} draft job${created.length === 1 ? '' : 's'}`,
+        'Review and click Approve & Publish when ready.',
+      );
+    } catch (err) {
+      toast('error', err instanceof Error ? err.message : 'Unable to import CSV jobs.');
+    }
+  };
+
   const allVisibleSelected =
     filtered.length > 0 && filtered.every((j) => selectedIds.includes(j.id));
 
@@ -155,6 +200,18 @@ export const AdminManageJobs: React.FC = () => {
         subtitle={`${filtered.length} of ${jobs.length} postings shown · Edit, clone, export CSV, toggle status, or download posters`}
         actions={
           <>
+            <button
+              type="button"
+              onClick={() => {
+                setImportPreview(null);
+                setImportFileName('');
+                setImportOpen(true);
+              }}
+              className="cc-btn-secondary py-1.5 text-xs"
+            >
+              <Upload className="w-3.5 h-3.5" />
+              Import CSV
+            </button>
             <button type="button" onClick={handleExportCsv} className="cc-btn-secondary py-1.5 text-xs">
               <Download className="w-3.5 h-3.5" />
               Export CSV
@@ -620,6 +677,101 @@ export const AdminManageJobs: React.FC = () => {
         description="This permanently removes the selected job postings, their posters, and saved-job references."
         confirmLabel="Delete Selected"
       />
+
+      <Modal
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        title="Import Jobs from CSV"
+        subtitle="Upload a CSV file to create Inactive draft jobs awaiting review & approval."
+        maxWidthClass="max-w-2xl"
+        footer={
+          <>
+            <button type="button" onClick={handleDownloadImportTemplate} className="cc-btn-secondary">
+              <Download className="w-4 h-4" />
+              Download Template
+            </button>
+            <button type="button" onClick={() => setImportOpen(false)} className="cc-btn-secondary">
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handleConfirmImport}
+              disabled={!importPreview || importPreview.validRows.length === 0}
+              className="cc-btn-primary"
+            >
+              Import {importPreview?.validRows.length ?? 0} Draft Job{(importPreview?.validRows.length ?? 0) === 1 ? '' : 's'}
+            </button>
+          </>
+        }
+      >
+        <div className="space-y-4 text-xs">
+          <div className="p-4 rounded-lg border border-dashed border-[#C7C0B2] dark:border-[#3A4640] bg-warm-50 dark:bg-[#141916] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <p className="font-bold">
+                {importFileName ? `Selected: ${importFileName}` : 'Choose a .csv file'}
+              </p>
+              <p className="text-charcoal-500 mt-0.5">
+                Use semicolons (<code>;</code>) to separate multiple values in <code>requiredSkills</code>.
+              </p>
+            </div>
+            <label className="cc-btn-primary py-1.5 text-xs cursor-pointer shrink-0">
+              <Upload className="w-3.5 h-3.5" />
+              Browse CSV
+              <input type="file" accept=".csv,text/csv" className="sr-only" onChange={handleImportFile} />
+            </label>
+          </div>
+
+          {importPreview && (
+            <div className="space-y-3">
+              <div className="flex flex-wrap gap-3">
+                <span className="px-2.5 py-1 rounded-md bg-emeraldBrand-50 dark:bg-emeraldBrand/20 text-emeraldBrand-700 dark:text-[#7FD5B3] font-bold">
+                  {importPreview.validRows.length} valid row(s)
+                </span>
+                {importPreview.errors.length > 0 && (
+                  <span className="px-2.5 py-1 rounded-md bg-[#F8EAE9] dark:bg-[#3A201E] text-[#8F302B] dark:text-[#E8918C] font-bold">
+                    {importPreview.errors.length} row error(s)
+                  </span>
+                )}
+              </div>
+
+              {importPreview.errors.length > 0 && (
+                <div className="p-3 rounded-lg bg-[#F8EAE9] dark:bg-[#3A201E] border border-[#E8C8C6] dark:border-[#5D302D] space-y-1 max-h-36 overflow-y-auto">
+                  {importPreview.errors.map((err) => (
+                    <p key={`${err.rowNumber}-${err.message}`} className="text-[#8F302B] dark:text-[#E8918C]">
+                      <strong>Row {err.rowNumber}:</strong> {err.message}
+                    </p>
+                  ))}
+                </div>
+              )}
+
+              {importPreview.validRows.length > 0 && (
+                <div className="border border-[#E4DFD4] dark:border-[#2C3530] rounded-lg overflow-hidden max-h-48 overflow-y-auto">
+                  <table className="w-full">
+                    <thead>
+                      <tr>
+                        <th className="cc-table-th">Title</th>
+                        <th className="cc-table-th">Company</th>
+                        <th className="cc-table-th">Category</th>
+                        <th className="cc-table-th">Deadline</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {importPreview.validRows.map((row, idx) => (
+                        <tr key={`${row.title}-${idx}`}>
+                          <td className="cc-table-td font-semibold">{row.title}</td>
+                          <td className="cc-table-td">{row.companyName}</td>
+                          <td className="cc-table-td">{row.category}</td>
+                          <td className="cc-table-td whitespace-nowrap">{row.deadline}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </Modal>
     </div>
   );
 };
