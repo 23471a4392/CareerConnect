@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Briefcase, Clock, RotateCcw, Search, X } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { EXPERIENCE_LEVELS, JOB_CATEGORIES, JOB_TYPES, WORK_MODES } from '../../constants';
@@ -51,14 +51,23 @@ export const ExploreJobsPage: React.FC<{ seekerMode?: boolean }> = ({ seekerMode
     [activeJobs, search, category, jobType, workMode, experience, location, minSalaryLpa, sortBy],
   );
 
-  useEffect(() => {
-    setPage(1);
-  }, [search, category, jobType, workMode, experience, location, minSalaryLpa, sortBy]);
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
 
   const pagedJobs = useMemo(() => {
-    const start = (page - 1) * PAGE_SIZE;
+    const start = (safePage - 1) * PAGE_SIZE;
     return filtered.slice(start, start + PAGE_SIZE);
-  }, [filtered, page]);
+  }, [filtered, safePage]);
+
+  const activeChips: { label: string; clear: () => void }[] = [
+    ...(search.trim() ? [{ label: `Search: "${search.trim()}"`, clear: () => setSearch('') }] : []),
+    ...(category !== 'All' ? [{ label: category, clear: () => setCategory('All') }] : []),
+    ...(jobType !== 'All' ? [{ label: jobType, clear: () => setJobType('All') }] : []),
+    ...(workMode !== 'All' ? [{ label: workMode, clear: () => setWorkMode('All') }] : []),
+    ...(experience !== 'All' ? [{ label: experience, clear: () => setExperience('All') }] : []),
+    ...(location.trim() ? [{ label: `Location: ${location.trim()}`, clear: () => setLocation('') }] : []),
+    ...(minSalaryLpa > 0 ? [{ label: `₹${minSalaryLpa}+ LPA`, clear: () => setMinSalaryLpa(0) }] : []),
+  ];
 
   const appliedJobIds = useMemo(() => {
     if (!currentUser) return new Set<string>();
@@ -259,6 +268,26 @@ export const ExploreJobsPage: React.FC<{ seekerMode?: boolean }> = ({ seekerMode
             </>
           )}
         </div>
+
+        {activeChips.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-[#EFEBE2] dark:border-[#242D28] text-[11px]">
+            <span className="font-bold uppercase tracking-wider text-charcoal-400 mr-1">
+              Active filters:
+            </span>
+            {activeChips.map((chip) => (
+              <button
+                key={chip.label}
+                type="button"
+                onClick={chip.clear}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emeraldBrand text-white font-semibold hover:bg-emeraldBrand-600 transition-colors"
+                aria-label={`Remove filter ${chip.label}`}
+              >
+                {chip.label}
+                <X className="w-3 h-3" />
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {filtered.length === 0 ? (
@@ -294,7 +323,7 @@ export const ExploreJobsPage: React.FC<{ seekerMode?: boolean }> = ({ seekerMode
             ))}
           </div>
           <Pagination
-            page={page}
+            page={safePage}
             pageSize={PAGE_SIZE}
             totalItems={filtered.length}
             onPageChange={setPage}
