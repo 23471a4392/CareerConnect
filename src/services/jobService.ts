@@ -314,6 +314,50 @@ export function setJobStatus(adminUserId: string, jobId: string, status: JobStat
   });
 }
 
+export function approveJob(adminUserId: string, jobId: string, note?: string): Job {
+  return mutateDatabase((db) => {
+    const admin = assertAdmin(db, adminUserId);
+    const job = db.jobs.find((j) => j.id === jobId);
+    if (!job) throw new Error('Job posting not found.');
+    job.approvalStatus = 'Approved';
+    job.approvalNote = (note || '').trim() || undefined;
+    if (job.status === 'Inactive') job.status = 'Active';
+    job.updatedAt = new Date().toISOString();
+    recordAuditLog(db, {
+      actorId: admin.id,
+      actorName: admin.fullName,
+      action: 'job_status_changed',
+      targetType: 'job',
+      targetId: job.id,
+      summary: `Approved "${job.title}" for publication (${job.status})`,
+    });
+    return { ...job };
+  });
+}
+
+export function requestJobChanges(adminUserId: string, jobId: string, note: string): Job {
+  const cleaned = note.trim();
+  if (!cleaned) throw new Error('Please enter feedback explaining the requested changes.');
+  return mutateDatabase((db) => {
+    const admin = assertAdmin(db, adminUserId);
+    const job = db.jobs.find((j) => j.id === jobId);
+    if (!job) throw new Error('Job posting not found.');
+    job.approvalStatus = 'Changes Requested';
+    job.approvalNote = cleaned;
+    job.status = 'Inactive';
+    job.updatedAt = new Date().toISOString();
+    recordAuditLog(db, {
+      actorId: admin.id,
+      actorName: admin.fullName,
+      action: 'job_status_changed',
+      targetType: 'job',
+      targetId: job.id,
+      summary: `Requested changes on "${job.title}": ${cleaned}`,
+    });
+    return { ...job };
+  });
+}
+
 export function cloneJob(adminUserId: string, jobId: string): { job: Job; poster: JobPoster } {
   return mutateDatabase((db) => {
     const admin = assertAdmin(db, adminUserId);
