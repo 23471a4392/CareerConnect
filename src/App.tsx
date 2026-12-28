@@ -27,6 +27,9 @@ const JobDetailView = lazy(() =>
 const NotificationsView = lazy(() =>
   import('./components/shared/NotificationsView').then((m) => ({ default: m.NotificationsView })),
 );
+const MessagesView = lazy(() =>
+  import('./components/shared/MessagesView').then((m) => ({ default: m.MessagesView })),
+);
 const AboutPage = lazy(() =>
   import('./pages/public/AboutPage').then((m) => ({ default: m.AboutPage })),
 );
@@ -171,6 +174,7 @@ const AppRoutes: React.FC = () => {
                 />
               }
             />
+            <Route path="messages" element={<MessagesView />} />
             <Route path="analytics" element={<AdminAnalytics />} />
             <Route path="audit-logs" element={<AdminAuditLogs />} />
             <Route path="settings" element={<AdminSettings />} />
@@ -201,6 +205,7 @@ const AppRoutes: React.FC = () => {
                 />
               }
             />
+            <Route path="messages" element={<MessagesView />} />
             <Route path="saved" element={<SeekerSavedJobs />} />
             <Route path="settings" element={<SeekerSettings />} />
           </Route>
