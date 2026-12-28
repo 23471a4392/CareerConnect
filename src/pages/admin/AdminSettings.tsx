@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Download, RotateCcw, Save, ShieldCheck, Upload } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { Database, Download, RotateCcw, Save, ShieldCheck, Upload } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { POSTER_FORMATS, POSTER_THEMES } from '../../constants';
 import { useApp } from '../../context/AppContext';
@@ -12,7 +12,8 @@ import {
   updatePortalSettings,
 } from '../../services/settingsService';
 import { PosterFormat, PosterTheme } from '../../types';
-import { downloadTextFile, todayDateString } from '../../utils/format';
+import { downloadTextFile, formatFileSize, todayDateString } from '../../utils/format';
+import { computeStorageHealth } from '../../utils/storageHealth';
 import { ConfirmDialog, PageHeader } from '../../components/ui';
 
 export const AdminSettings: React.FC = () => {
@@ -37,6 +38,8 @@ export const AdminSettings: React.FC = () => {
   const [newPw, setNewPw] = useState('');
   const [confirmPw, setConfirmPw] = useState('');
   const [resetOpen, setResetOpen] = useState(false);
+
+  const storageHealth = useMemo(() => computeStorageHealth(db), [db]);
 
   if (!currentUser) return null;
 
@@ -231,6 +234,39 @@ export const AdminSettings: React.FC = () => {
         <p className="text-xs text-charcoal-500 dark:text-[#98A49D]">
           Export a full JSON snapshot of users, jobs, applications, remarks, and notifications, or restore a previous backup.
         </p>
+        <div className="p-3.5 rounded-lg bg-warm-50 dark:bg-[#141916] border border-[#E4DFD4] dark:border-[#2C3530] space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="inline-flex items-center gap-1.5 font-bold">
+              <Database className="w-3.5 h-3.5 text-emeraldBrand" />
+              Storage Health (Schema v{storageHealth.schemaVersion})
+            </span>
+            <span className="tabular-nums text-charcoal-600 dark:text-[#B5BFB9]">
+              ~{formatFileSize(storageHealth.estimatedBytes)} / {formatFileSize(storageHealth.quotaBytes)} ({storageHealth.usagePercent}%)
+            </span>
+          </div>
+          <div className="w-full h-2 rounded-full bg-warm-200 dark:bg-[#232B27] overflow-hidden">
+            <div
+              className={`h-full rounded-full transition-all ${
+                storageHealth.status === 'critical'
+                  ? 'bg-[#A5352E]'
+                  : storageHealth.status === 'warning'
+                    ? 'bg-terracotta'
+                    : 'bg-emeraldBrand'
+              }`}
+              style={{ width: `${Math.max(2, storageHealth.usagePercent)}%` }}
+            />
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] text-charcoal-600 dark:text-[#B5BFB9]">
+            <span>Users: <strong>{storageHealth.counts.users}</strong></span>
+            <span>Jobs: <strong>{storageHealth.counts.jobs}</strong></span>
+            <span>Applications: <strong>{storageHealth.counts.applications}</strong></span>
+            <span>Notifications: <strong>{storageHealth.counts.notifications}</strong></span>
+            <span>Interviews: <strong>{storageHealth.counts.interviews}</strong></span>
+            <span>Offers: <strong>{storageHealth.counts.offers}</strong></span>
+            <span>Messages: <strong>{storageHealth.counts.messages}</strong></span>
+            <span>Audit Logs: <strong>{storageHealth.counts.auditLogs}</strong></span>
+          </div>
+        </div>
         <div className="flex flex-wrap gap-2.5">
           <button type="button" onClick={handleExportBackup} className="cc-btn-secondary">
             <Download className="w-4 h-4" />
