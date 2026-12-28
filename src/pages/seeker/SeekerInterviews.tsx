@@ -1,9 +1,10 @@
 import React, { useMemo } from 'react';
-import { Award, CalendarClock, CheckCircle2, XCircle } from 'lucide-react';
+import { Award, CalendarClock, CalendarPlus, CheckCircle2, XCircle } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { getInterviewsForCandidate } from '../../services/interviewService';
 import { getOffersForCandidate, respondToOffer } from '../../services/offerService';
-import { formatDate, formatDateTime } from '../../utils/format';
+import { downloadTextFile, formatDate, formatDateTime } from '../../utils/format';
+import { buildInterviewIcs } from '../../utils/ics';
 import { EmptyState, PageHeader } from '../../components/ui';
 
 export const SeekerInterviews: React.FC = () => {
@@ -120,9 +121,28 @@ export const SeekerInterviews: React.FC = () => {
                   {formatDateTime(item.scheduledAt)} · {item.mode} · Interviewer: <strong>{item.interviewer}</strong>
                 </p>
                 {item.meetingLink && (
-                  <a href={item.meetingLink} target="_blank" rel="noopener noreferrer" className="text-xs font-bold text-emeraldBrand underline break-all">
+                  <a href={item.meetingLink} target="_blank" rel="noopener noreferrer" className="text-xs font-bold text-emeraldBrand underline break-all block">
                     Join Meeting Link →
                   </a>
+                )}
+                {item.status === 'Scheduled' && (
+                  <div className="pt-2 border-t border-[#EFEBE2] dark:border-[#242D28]">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        downloadTextFile(
+                          buildInterviewIcs(item),
+                          `careerconnect-interview-${item.id}.ics`,
+                          'text/calendar;charset=utf-8;',
+                        );
+                        toast('success', 'Calendar invite downloaded', 'Open the .ics file to add it to your calendar.');
+                      }}
+                      className="cc-btn-secondary py-1.5 text-xs"
+                    >
+                      <CalendarPlus className="w-3.5 h-3.5" />
+                      Add to Calendar (.ics)
+                    </button>
+                  </div>
                 )}
               </div>
             ))}
