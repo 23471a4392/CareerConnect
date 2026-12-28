@@ -90,6 +90,17 @@ export interface SavedJobCollection {
   createdAt: string;
 }
 
+export interface SavedJobAlert {
+  id: string;
+  label: string;
+  keyword: string;
+  category: JobCategory | 'All';
+  workMode: WorkMode | 'All';
+  minSalaryLpa: number;
+  enabled: boolean;
+  createdAt: string;
+}
+
 export interface JobSeekerProfile {
   userId: string;
   fullName: string;
@@ -112,6 +123,7 @@ export interface JobSeekerProfile {
   bio: string;
   savedJobIds: string[];
   savedCollections?: SavedJobCollection[];
+  savedAlerts?: SavedJobAlert[];
   isVerified?: boolean;
   verifiedAt?: string;
   preferences: NotificationPreferences;
