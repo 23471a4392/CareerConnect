@@ -1,0 +1,354 @@
+import { buildPosterCaption } from '../data/seed';
+import {
+  ExperienceLevel,
+  Job,
+  JobCategory,
+  JobFilters,
+  JobPoster,
+  JobStatus,
+  JobType,
+  WorkMode,
+} from '../types';
+import { isDeadlinePassed, parseSalaryToAnnualInr } from '../utils/format';
+import { generateJobId } from '../utils/id';
+import { isValidOptionalUrl } from '../utils/validation';
+import { assertAdmin, assertJobSeeker, ensureDatabase, getOriginUrl, mutateDatabase } from './dbService';
+import { appendNotification } from './notificationService';
+
+export interface JobInput {
+  title: string;
+  companyName: string;
+  companyLogoBlobId?: string;
+  companyLogoUrl?: string;
+  category: JobCategory;
+  jobType: JobType;
+  description: string;
+  requiredSkills: string[];
+  qualification: string;
+  experienceRequired: ExperienceLevel;
+  salary: string;
+  location: string;
+  workMode: WorkMode;
+  openings: number;
+  deadline: string;
+  applicationUrl?: string;
+  additionalInstructions?: string;
+  status?: JobStatus;
+}
+
+function validateJobInput(input: JobInput): void {
+  if (input.title.trim().length < 3) throw new Error('Job title must be at least 3 characters.');
+  if (input.companyName.trim().length < 2) throw new Error('Company name is required.');
+  if (input.description.trim().length < 20) {
+    throw new Error('Please enter a meaningful job description (at least 20 characters).');
+  }
+  if (!input.requiredSkills || input.requiredSkills.length === 0) {
+    throw new Error('Please specify at least one required skill.');
+  }
+  if (!input.qualification.trim()) throw new Error('Qualification is required.');
+  if (!input.salary.trim()) throw new Error('Salary / Stipend is required.');
+  if (!input.location.trim()) throw new Error('Job location is required.');
+  if (!Number.isFinite(input.openings) || input.openings < 1) {
+    throw new Error('Number of openings must be at least 1.');
+  }
+  if (!input.deadline) throw new Error('Application deadline is required.');
+  if (input.applicationUrl && !isValidOptionalUrl(input.applicationUrl)) {
+    throw new Error('Application URL must start with http:// or https://');
+  }
+  if (input.companyLogoUrl && !isValidOptionalUrl(input.companyLogoUrl)) {
+    throw new Error('Company Logo URL must start with http:// or https://');
+  }
+}
+
+export function getAllJobs(): Job[] {
+  const db = ensureDatabase();
+  return [...db.jobs].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+export function getJobById(jobId: string): Job | undefined {
+  const db = ensureDatabase();
+  return db.jobs.find((j) => j.id === jobId);
+}
+
+export function filterJobs(jobs: Job[], filters: JobFilters): Job[] {
+  const q = (filters.search || '').trim().toLowerCase();
+  const loc = (filters.location || '').trim().toLowerCase();
+  const minSalary = filters.minSalaryLpa ? filters.minSalaryLpa * 100000 : 0;
+
+  const filtered = jobs.filter((job) => {
+    if (filters.status && filters.status !== 'All' && job.status !== filters.status) return false;
+    if (filters.category && filters.category !== 'All' && job.category !== filters.category) {
+      return false;
+    }
+    if (filters.jobType && filters.jobType !== 'All' && job.jobType !== filters.jobType) {
+      return false;
+    }
+    if (filters.workMode && filters.workMode !== 'All' && job.workMode !== filters.workMode) {
+      return false;
+    }
+    if (
+      filters.experience &&
+      filters.experience !== 'All' &&
+      job.experienceRequired !== filters.experience
+    ) {
+      return false;
+    }
+    if (loc && !job.location.toLowerCase().includes(loc)) return false;
+    if (minSalary > 0 && job.salaryMinAnnualInr < minSalary) return false;
+    if (q) {
+      const hay = [
+        job.id,
+        job.title,
+        job.companyName,
+        job.category,
+        job.jobType,
+        job.location,
+        job.qualification,
+        job.description,
+        ...job.requiredSkills,
+      ]
+        .join(' ')
+        .toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  switch (filters.sortBy) {
+    case 'deadline':
+      return filtered.sort((a, b) => a.deadline.localeCompare(b.deadline));
+    case 'salary_desc':
+      return filtered.sort((a, b) => b.salaryMinAnnualInr - a.salaryMinAnnualInr);
+    case 'title':
+      return filtered.sort((a, b) => a.title.localeCompare(b.title));
+    case 'latest':
+    default:
+      return filtered.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+}
+
+export function createJob(
+  adminUserId: string,
+  input: JobInput,
+): { job: Job; poster: JobPoster; notifiedCount: number } {
+  validateJobInput(input);
+
+  return mutateDatabase((db) => {
+    assertAdmin(db, adminUserId);
+    const now = new Date().toISOString();
+    const existingIds = new Set(db.jobs.map((j) => j.id));
+    const jobId = generateJobId(existingIds);
+    const computedStatus: JobStatus =
+      input.status || (isDeadlinePassed(input.deadline) ? 'Expired' : 'Active');
+
+    const job: Job = {
+      id: jobId,
+      title: input.title.trim(),
+      companyName: input.companyName.trim(),
+      companyLogoBlobId: input.companyLogoBlobId,
+      companyLogoUrl: input.companyLogoUrl?.trim() || '',
+      category: input.category,
+      jobType: input.jobType,
+      description: input.description.trim(),
+      requiredSkills: input.requiredSkills,
+      qualification: input.qualification.trim(),
+      experienceRequired: input.experienceRequired,
+      salary: input.salary.trim(),
+      salaryMinAnnualInr: parseSalaryToAnnualInr(input.salary),
+      location: input.location.trim(),
+      workMode: input.workMode,
+      openings: Math.round(input.openings),
+      deadline: input.deadline,
+      applicationUrl: input.applicationUrl?.trim() || '',
+      additionalInstructions: input.additionalInstructions?.trim() || '',
+      status: computedStatus,
+      createdBy: adminUserId,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    db.jobs.unshift(job);
+
+    const targetUrl = job.applicationUrl || `${getOriginUrl()}/jobs/${job.id}`;
+    const poster: JobPoster = {
+      id: `PST-${job.id}`,
+      jobId: job.id,
+      theme: db.settings.defaultPosterTheme || 'emerald',
+      format: db.settings.defaultPosterFormat || 'portrait',
+      targetUrl,
+      shareCaption: buildPosterCaption(job, targetUrl),
+      version: 1,
+      generatedAt: now,
+      updatedAt: now,
+    };
+    db.posters.unshift(poster);
+
+    // Notify job seekers whose preferred categories match the new job
+    let notifiedCount = 0;
+    if (job.status === 'Active') {
+      for (const profile of db.profiles) {
+        const user = db.users.find((u) => u.id === profile.userId);
+        if (!user || !user.isActive || user.role !== 'job_seeker') continue;
+        if (!profile.preferences.jobAlerts) continue;
+        if (!profile.preferredCategories.includes(job.category)) continue;
+        appendNotification(db, {
+          recipientId: user.id,
+          recipientRole: 'job_seeker',
+          type: 'job_posted',
+          title: 'New Job in Your Category',
+          message: `${job.title} at ${job.companyName} (${job.category}) is now open for applications.`,
+          relatedJobId: job.id,
+          appliedJob: job.title,
+          actionUrl: `/seeker/jobs/${job.id}`,
+        });
+        notifiedCount++;
+      }
+    }
+
+    return { job, poster, notifiedCount };
+  });
+}
+
+export function updateJob(
+  adminUserId: string,
+  jobId: string,
+  input: JobInput,
+): { job: Job; poster: JobPoster } {
+  validateJobInput(input);
+
+  return mutateDatabase((db) => {
+    assertAdmin(db, adminUserId);
+    const job = db.jobs.find((j) => j.id === jobId);
+    if (!job) throw new Error('Job posting not found.');
+
+    const now = new Date().toISOString();
+    let nextStatus = input.status ?? job.status;
+    if (nextStatus === 'Active' && isDeadlinePassed(input.deadline) && db.settings.autoExpireJobs) {
+      nextStatus = 'Expired';
+    }
+
+    job.title = input.title.trim();
+    job.companyName = input.companyName.trim();
+    if (input.companyLogoBlobId !== undefined) job.companyLogoBlobId = input.companyLogoBlobId;
+    job.companyLogoUrl = input.companyLogoUrl?.trim() || '';
+    job.category = input.category;
+    job.jobType = input.jobType;
+    job.description = input.description.trim();
+    job.requiredSkills = input.requiredSkills;
+    job.qualification = input.qualification.trim();
+    job.experienceRequired = input.experienceRequired;
+    job.salary = input.salary.trim();
+    job.salaryMinAnnualInr = parseSalaryToAnnualInr(input.salary);
+    job.location = input.location.trim();
+    job.workMode = input.workMode;
+    job.openings = Math.round(input.openings);
+    job.deadline = input.deadline;
+    job.applicationUrl = input.applicationUrl?.trim() || '';
+    job.additionalInstructions = input.additionalInstructions?.trim() || '';
+    job.status = nextStatus;
+    job.updatedAt = now;
+
+    // Keep linked applications' snapshot titles/categories in sync
+    for (const app of db.applications) {
+      if (app.jobId === job.id) {
+        app.jobTitle = job.title;
+        app.companyName = job.companyName;
+        app.jobCategory = job.category;
+      }
+    }
+
+    // Automatically regenerate poster metadata on every job edit
+    const targetUrl = job.applicationUrl || `${getOriginUrl()}/jobs/${job.id}`;
+    let poster = db.posters.find((p) => p.jobId === job.id);
+    if (poster) {
+      poster.targetUrl = targetUrl;
+      poster.shareCaption = buildPosterCaption(job, targetUrl);
+      poster.version += 1;
+      poster.updatedAt = now;
+    } else {
+      poster = {
+        id: `PST-${job.id}`,
+        jobId: job.id,
+        theme: db.settings.defaultPosterTheme || 'emerald',
+        format: db.settings.defaultPosterFormat || 'portrait',
+        targetUrl,
+        shareCaption: buildPosterCaption(job, targetUrl),
+        version: 1,
+        generatedAt: now,
+        updatedAt: now,
+      };
+      db.posters.unshift(poster);
+    }
+
+    return { job: { ...job }, poster: { ...poster } };
+  });
+}
+
+export function setJobStatus(adminUserId: string, jobId: string, status: JobStatus): Job {
+  return mutateDatabase((db) => {
+    assertAdmin(db, adminUserId);
+    const job = db.jobs.find((j) => j.id === jobId);
+    if (!job) throw new Error('Job posting not found.');
+    job.status = status;
+    job.updatedAt = new Date().toISOString();
+    return { ...job };
+  });
+}
+
+export function updateJobApplicationUrl(
+  adminUserId: string,
+  jobId: string,
+  rawUrl: string,
+): Job {
+  const cleaned = rawUrl.trim();
+  if (cleaned && !isValidOptionalUrl(cleaned)) {
+    throw new Error('Application URL must start with http:// or https://');
+  }
+  return mutateDatabase((db) => {
+    assertAdmin(db, adminUserId);
+    const job = db.jobs.find((j) => j.id === jobId);
+    if (!job) throw new Error('Job posting not found.');
+    const now = new Date().toISOString();
+    job.applicationUrl = cleaned;
+    job.updatedAt = now;
+
+    const targetUrl = cleaned || `${getOriginUrl()}/jobs/${job.id}`;
+    const poster = db.posters.find((p) => p.jobId === job.id);
+    if (poster) {
+      poster.targetUrl = targetUrl;
+      poster.shareCaption = buildPosterCaption(job, targetUrl);
+      poster.version += 1;
+      poster.updatedAt = now;
+    }
+    return { ...job };
+  });
+}
+
+export function deleteJob(adminUserId: string, jobId: string): void {
+  mutateDatabase((db) => {
+    assertAdmin(db, adminUserId);
+    const exists = db.jobs.some((j) => j.id === jobId);
+    if (!exists) throw new Error('Job posting not found.');
+    db.jobs = db.jobs.filter((j) => j.id !== jobId);
+    db.posters = db.posters.filter((p) => p.jobId !== jobId);
+    for (const profile of db.profiles) {
+      profile.savedJobIds = profile.savedJobIds.filter((id) => id !== jobId);
+    }
+  });
+}
+
+export function toggleSaveJob(seekerUserId: string, jobId: string): boolean {
+  return mutateDatabase((db) => {
+    assertJobSeeker(db, seekerUserId);
+    const profile = db.profiles.find((p) => p.userId === seekerUserId);
+    if (!profile) throw new Error('Candidate profile not found.');
+    const exists = profile.savedJobIds.includes(jobId);
+    if (exists) {
+      profile.savedJobIds = profile.savedJobIds.filter((id) => id !== jobId);
+    } else {
+      profile.savedJobIds.push(jobId);
+    }
+    profile.updatedAt = new Date().toISOString();
+    return !exists;
+  });
+}
