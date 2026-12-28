@@ -11,7 +11,7 @@ interface CommandItem {
 }
 
 export const CommandPalette: React.FC = () => {
-  const { currentUser, themeMode, toggleTheme } = useApp();
+  const { currentUser, jobs, themeMode, toggleTheme } = useApp();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -74,10 +74,36 @@ export const CommandPalette: React.FC = () => {
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return items;
-    return items.filter(
+    const navMatches = items.filter(
       (i) => i.label.toLowerCase().includes(q) || i.group.toLowerCase().includes(q),
     );
-  }, [items, query]);
+    if (q.length < 2) return navMatches;
+
+    const searchableJobs =
+      currentUser?.role === 'admin' ? jobs : jobs.filter((j) => j.status === 'Active');
+    const jobMatches: CommandItem[] = searchableJobs
+      .filter((j) =>
+        `${j.id} ${j.title} ${j.companyName} ${j.category} ${j.location}`
+          .toLowerCase()
+          .includes(q),
+      )
+      .slice(0, 5)
+      .map((j) => ({
+        id: `job-${j.id}`,
+        label: `${j.title} (${j.id})`,
+        group: currentUser?.role === 'admin' ? `Edit · ${j.companyName}` : j.companyName,
+        run: () =>
+          navigate(
+            currentUser?.role === 'admin'
+              ? `/admin/jobs/${j.id}/edit`
+              : currentUser?.role === 'job_seeker'
+                ? `/seeker/jobs/${j.id}`
+                : `/jobs/${j.id}`,
+          ),
+      }));
+
+    return [...navMatches, ...jobMatches];
+  }, [items, query, jobs, currentUser?.role, navigate]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -132,7 +158,7 @@ export const CommandPalette: React.FC = () => {
           <input
             ref={inputRef}
             className="w-full bg-transparent text-sm text-charcoal dark:text-[#F4F2EC] focus:outline-none"
-            placeholder="Jump to a page or action... (↑/↓ Enter, Esc)"
+            placeholder="Jump to a page, action, or job ID/title... (↑/↓ Enter, Esc)"
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
