@@ -19,7 +19,10 @@ import {
   triggerResumeDownload,
 } from '../../components/shared/ResumePreviewModal';
 import { ApplicationStatusBadge } from '../../components/shared/StatusBadge';
+import { Pagination } from '../../components/shared/Pagination';
 import { Avatar, ConfirmDialog, EmptyState, Modal, PageHeader } from '../../components/ui';
+
+const SEEKERS_PAGE_SIZE = 8;
 
 export const AdminJobSeekers: React.FC = () => {
   const { currentUser, usersPublic, db, applications, toast } = useApp();
@@ -32,6 +35,7 @@ export const AdminJobSeekers: React.FC = () => {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [resumeOpen, setResumeOpen] = useState(false);
   const [toggleTarget, setToggleTarget] = useState<{ id: string; name: string; nextActive: boolean } | null>(null);
+  const [page, setPage] = useState(1);
 
   const seekers = useMemo(() => {
     void usersPublic;
@@ -55,6 +59,13 @@ export const AdminJobSeekers: React.FC = () => {
       return true;
     });
   }, [seekers, search, qualification, skillFilter, statusFilter]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / SEEKERS_PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pagedSeekers = useMemo(
+    () => filtered.slice((safePage - 1) * SEEKERS_PAGE_SIZE, safePage * SEEKERS_PAGE_SIZE),
+    [filtered, safePage],
+  );
 
   const selectedSeeker = useMemo(
     () => seekers.find((s) => s.id === selectedId) || null,
@@ -163,7 +174,7 @@ export const AdminJobSeekers: React.FC = () => {
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((s) => (
+                {pagedSeekers.map((s) => (
                   <tr key={s.id} className="hover:bg-warm-50 dark:hover:bg-[#1D2420]">
                     <td className="cc-table-td">
                       <div className="flex items-center gap-2.5">
@@ -248,6 +259,14 @@ export const AdminJobSeekers: React.FC = () => {
                 ))}
               </tbody>
             </table>
+          </div>
+          <div className="px-4 pb-3 border-t border-[#EFEBE2] dark:border-[#242D28]">
+            <Pagination
+              page={safePage}
+              pageSize={SEEKERS_PAGE_SIZE}
+              totalItems={filtered.length}
+              onPageChange={setPage}
+            />
           </div>
         </div>
       )}
