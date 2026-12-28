@@ -1,8 +1,8 @@
-import React from 'react';
-import { Bookmark, Building2, Calendar, MapPin, IndianRupee, ArrowRight, Sparkles } from 'lucide-react';
+import React, { useState } from 'react';
+import { Bookmark, Building2, Calendar, MapPin, IndianRupee, ArrowRight, Sparkles, Users } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Job } from '../../types';
-import { daysUntil, formatDate } from '../../utils/format';
+import { daysUntil, formatDate, getInitials } from '../../utils/format';
 import { JobStatusBadge, JobTypeBadge } from './StatusBadge';
 
 export const JobCard: React.FC<{
@@ -14,22 +14,28 @@ export const JobCard: React.FC<{
   matchReasons?: string[];
   onToggleSave?: () => void;
 }> = ({ job, detailPath, saved, applied, matchScore, matchReasons, onToggleSave }) => {
+  const [logoFailed, setLogoFailed] = useState(false);
   const remaining = daysUntil(job.deadline);
   const urgent = job.status === 'Active' && remaining >= 0 && remaining <= 3;
+  const showLogoImg = Boolean(job.companyLogoUrl && !logoFailed);
 
   return (
     <article className="cc-card p-4 hover:border-emeraldBrand/50 transition-colors flex flex-col justify-between gap-3">
       <div>
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-start gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-lg bg-charcoal text-warm flex items-center justify-center font-bold text-xs shrink-0">
-              {job.companyName
-                .split(/\s+/)
-                .slice(0, 2)
-                .map((s) => s[0])
-                .join('')
-                .toUpperCase()}
-            </div>
+            {showLogoImg ? (
+              <img
+                src={job.companyLogoUrl}
+                alt={`${job.companyName} logo`}
+                onError={() => setLogoFailed(true)}
+                className="w-10 h-10 rounded-lg object-cover border border-[#E4DFD4] dark:border-[#2C3530] bg-white shrink-0"
+              />
+            ) : (
+              <div className="w-10 h-10 rounded-lg bg-charcoal text-warm flex items-center justify-center font-bold text-xs shrink-0">
+                {getInitials(job.companyName)}
+              </div>
+            )}
             <div className="min-w-0">
               <Link
                 to={detailPath}
@@ -76,6 +82,12 @@ export const JobCard: React.FC<{
           <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-warm-200/80 dark:bg-[#232B27] text-charcoal-600 dark:text-[#C8CFCB]">
             {job.workMode}
           </span>
+          {job.openings > 1 && (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-warm-100 dark:bg-[#141916] border border-[#E4DFD4] dark:border-[#2C3530] text-charcoal-600 dark:text-[#B5BFB9]">
+              <Users className="w-3 h-3" />
+              {job.openings} openings
+            </span>
+          )}
           {job.status !== 'Active' && <JobStatusBadge status={job.status} />}
           {applied && (
             <span className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-emeraldBrand text-white">
