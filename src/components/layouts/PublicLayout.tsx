@@ -43,6 +43,9 @@ export const PublicLayout: React.FC = () => {
 
   return (
     <div className="min-h-screen flex flex-col bg-warm dark:bg-[#111513] text-charcoal dark:text-[#F4F2EC]">
+      <a href="#main-content" className="skip-link">
+        Skip to main content
+      </a>
       <header className="sticky top-0 z-40 bg-warm/90 dark:bg-[#111513]/90 backdrop-blur-md border-b border-[#E4DFD4] dark:border-[#242D28]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           <Link to="/" className="shrink-0" aria-label="CareerConnect home">
@@ -163,7 +166,7 @@ export const PublicLayout: React.FC = () => {
         )}
       </header>
 
-      <main className="flex-1">
+      <main id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">
         <Outlet />
       </main>
 
