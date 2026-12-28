@@ -26,6 +26,10 @@ export const AdminSettings: React.FC = () => {
   const [defaultPosterFormat, setDefaultPosterFormat] = useState<PosterFormat>(db.settings.defaultPosterFormat);
   const [autoExpireJobs, setAutoExpireJobs] = useState(db.settings.autoExpireJobs);
   const [deadlineReminderDays, setDeadlineReminderDays] = useState(db.settings.deadlineReminderDays);
+  const [autoShortlistMinMatchPct, setAutoShortlistMinMatchPct] = useState(
+    db.settings.autoShortlistMinMatchPct ?? 0,
+  );
+  const [autoAckMessage, setAutoAckMessage] = useState(db.settings.autoAckMessage || '');
 
   const [prefs, setPrefs] = useState(db.adminPreferences);
 
@@ -46,6 +50,8 @@ export const AdminSettings: React.FC = () => {
         defaultPosterFormat,
         autoExpireJobs,
         deadlineReminderDays,
+        autoShortlistMinMatchPct,
+        autoAckMessage: autoAckMessage.trim(),
       });
       toast('success', 'Settings saved', 'Portal defaults and admin profile updated.');
     } catch (err) {
@@ -160,6 +166,44 @@ export const AdminSettings: React.FC = () => {
               <input type="checkbox" checked={prefs.applicationUpdates} onChange={(e) => setPrefs({ ...prefs, applicationUpdates: e.target.checked })} />
               <span>Notify on every submitted job application</span>
             </label>
+          </div>
+
+          <div className="mt-5 pt-4 border-t border-[#EFEBE2] dark:border-[#242D28] space-y-3">
+            <div>
+              <h3 className="text-xs font-extrabold uppercase tracking-wider text-charcoal-500 dark:text-[#98A49D]">
+                Workflow Automation
+              </h3>
+              <p className="text-[11px] text-charcoal-500 dark:text-[#98A49D] mt-0.5">
+                Automatically shortlist high-fit applicants on submission and append a custom confirmation note.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div>
+                <label className="cc-label">Auto-Shortlist Threshold</label>
+                <select
+                  className="cc-input"
+                  value={autoShortlistMinMatchPct}
+                  onChange={(e) => setAutoShortlistMinMatchPct(Number(e.target.value) || 0)}
+                >
+                  <option value={0}>Disabled (manual review)</option>
+                  <option value={60}>60%+ profile match</option>
+                  <option value={70}>70%+ profile match</option>
+                  <option value={75}>75%+ profile match</option>
+                  <option value={80}>80%+ profile match</option>
+                  <option value={90}>90%+ profile match</option>
+                </select>
+              </div>
+              <div>
+                <label className="cc-label">Custom Auto-Acknowledgement Note</label>
+                <input
+                  className="cc-input"
+                  value={autoAckMessage}
+                  onChange={(e) => setAutoAckMessage(e.target.value)}
+                  placeholder="e.g. Our team reviews submissions within 3 business days."
+                  maxLength={220}
+                />
+              </div>
+            </div>
           </div>
         </div>
 
