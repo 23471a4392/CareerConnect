@@ -228,3 +228,101 @@ export function buildApplicationsCsv(applications: Application[]): string {
   );
   return [headers.join(','), ...rows].join('\n');
 }
+
+export function buildJobsCsv(jobs: Job[], appCounts: Record<string, number> = {}): string {
+  const headers = [
+    'Job ID',
+    'Title',
+    'Company',
+    'Category',
+    'Job Type',
+    'Work Mode',
+    'Location',
+    'Salary',
+    'Openings',
+    'Qualification',
+    'Experience',
+    'Deadline',
+    'Status',
+    'Applicants',
+    'Posted Date',
+  ];
+  const rows = jobs.map((j) =>
+    [
+      j.id,
+      j.title,
+      j.companyName,
+      j.category,
+      j.jobType,
+      j.workMode,
+      j.location,
+      j.salary,
+      j.openings,
+      j.qualification,
+      j.experienceRequired,
+      j.deadline,
+      j.status,
+      appCounts[j.id] || 0,
+      j.createdAt.slice(0, 10),
+    ]
+      .map(escapeCsvCell)
+      .join(','),
+  );
+  return [headers.join(','), ...rows].join('\n');
+}
+
+export function buildSeekersCsv(
+  seekers: {
+    id: string;
+    fullName: string;
+    email: string;
+    phone: string;
+    isActive: boolean;
+    createdAt: string;
+    applicationsCount: number;
+    acceptedCount: number;
+    profile?: {
+      qualification: string;
+      location: string;
+      experienceLevel: string;
+      skills: string[];
+      preferredCategories: string[];
+    };
+  }[],
+): string {
+  const headers = [
+    'User ID',
+    'Full Name',
+    'Email',
+    'Phone',
+    'Qualification',
+    'Experience Level',
+    'Location',
+    'Skills',
+    'Preferred Categories',
+    'Applications',
+    'Accepted',
+    'Account Status',
+    'Joined Date',
+  ];
+  const rows = seekers.map((s) =>
+    [
+      s.id,
+      s.fullName,
+      s.email,
+      s.phone,
+      s.profile?.qualification || '',
+      s.profile?.experienceLevel || '',
+      s.profile?.location || '',
+      (s.profile?.skills || []).join('; '),
+      (s.profile?.preferredCategories || []).join('; '),
+      s.applicationsCount,
+      s.acceptedCount,
+      s.isActive ? 'Active' : 'Deactivated',
+      s.createdAt.slice(0, 10),
+    ]
+      .map(escapeCsvCell)
+      .join(','),
+  );
+  return [headers.join(','), ...rows].join('\n');
+}

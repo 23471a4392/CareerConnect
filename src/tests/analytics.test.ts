@@ -1,7 +1,14 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { clearMemoryStorageForTests } from '../data/storage';
-import { buildApplicationsCsv, computeAnalytics, getPortalStats } from '../services/analyticsService';
+import {
+  buildApplicationsCsv,
+  buildJobsCsv,
+  buildSeekersCsv,
+  computeAnalytics,
+  getPortalStats,
+} from '../services/analyticsService';
 import { ensureDatabase } from '../services/dbService';
+import { getAllSeekersWithUsers } from '../services/profileService';
 
 describe('analytics service', () => {
   beforeEach(() => {
@@ -35,12 +42,22 @@ describe('analytics service', () => {
     expect(empty.conversionRate).toBe(0);
   });
 
-  it('builds well-formed CSV export rows with proper header', () => {
+  it('builds well-formed CSV export rows for applications, jobs, and candidates', () => {
     const report = computeAnalytics();
-    const lines = buildApplicationsCsv(report.filteredApplications).split('\n');
-    expect(lines[0]).toBe(
+    const appLines = buildApplicationsCsv(report.filteredApplications).split('\n');
+    expect(appLines[0]).toBe(
       'Application ID,Candidate Name,Email,Phone,Job ID,Job Title,Company,Category,Status,Applied Date,Last Updated',
     );
-    expect(lines.length).toBe(report.filteredApplications.length + 1);
+    expect(appLines.length).toBe(report.filteredApplications.length + 1);
+
+    const db = ensureDatabase();
+    const jobLines = buildJobsCsv(db.jobs, { [db.jobs[0].id]: 3 }).split('\n');
+    expect(jobLines[0]).toContain('Job ID,Title,Company');
+    expect(jobLines.length).toBe(db.jobs.length + 1);
+
+    const seekers = getAllSeekersWithUsers();
+    const seekerLines = buildSeekersCsv(seekers).split('\n');
+    expect(seekerLines[0]).toContain('User ID,Full Name,Email');
+    expect(seekerLines.length).toBe(seekers.length + 1);
   });
 });
