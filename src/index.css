@@ -104,3 +104,44 @@
 ::-webkit-scrollbar-thumb:hover {
   background: #9AA59F;
 }
+
+/* Keyboard accessibility skip link */
+.skip-link {
+  position: fixed;
+  top: -100px;
+  left: 1rem;
+  z-index: 100;
+  padding: 0.5rem 0.9rem;
+  border-radius: 0.5rem;
+  background: #1B6B4F;
+  color: #FFFFFF;
+  font-size: 0.75rem;
+  font-weight: 700;
+  transition: top 120ms ease;
+}
+.skip-link:focus {
+  top: 0.75rem;
+}
+
+/* Clean print layout for analytics reports & job sheets */
+@media print {
+  aside,
+  header,
+  footer,
+  .print-hidden {
+    display: none !important;
+  }
+  body {
+    background: #FFFFFF !important;
+    color: #111111 !important;
+  }
+  main {
+    padding: 0 !important;
+    max-width: 100% !important;
+  }
+  .cc-card {
+    box-shadow: none !important;
+    break-inside: avoid;
+    border-color: #CCCCCC !important;
+  }
+}
