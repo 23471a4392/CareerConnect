@@ -45,6 +45,7 @@ export const CommandPalette: React.FC = () => {
         { id: 'a-msg', label: 'Admin Messages', group: 'Admin', run: () => navigate('/admin/messages') },
         { id: 'a-notif', label: 'Admin Notifications', group: 'Admin', run: () => navigate('/admin/notifications') },
         { id: 'a-analytics', label: 'Analytics & Funnel Report', group: 'Admin', run: () => navigate('/admin/analytics') },
+        { id: 'a-taxonomy', label: 'Categories & Skills Insights', group: 'Admin', run: () => navigate('/admin/taxonomy') },
         { id: 'a-audit', label: 'Activity Audit Logs', group: 'Admin', run: () => navigate('/admin/audit-logs') },
         { id: 'a-settings', label: 'Admin Settings', group: 'Admin', run: () => navigate('/admin/settings') },
       );

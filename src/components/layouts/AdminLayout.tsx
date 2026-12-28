@@ -13,6 +13,7 @@ import {
   Menu,
   MessageSquare,
   Settings,
+  Tags,
   Users,
   X,
   ExternalLink,
@@ -34,6 +35,7 @@ const ADMIN_NAV = [
   { to: '/admin/notifications', label: 'Notifications', icon: Bell, badge: true },
   { to: '/admin/messages', label: 'Messages', icon: MessageSquare },
   { to: '/admin/analytics', label: 'Analytics', icon: BarChart3 },
+  { to: '/admin/taxonomy', label: 'Categories & Skills', icon: Tags },
   { to: '/admin/audit-logs', label: 'Audit Logs', icon: History },
   { to: '/admin/settings', label: 'Settings', icon: Settings },
 ];
