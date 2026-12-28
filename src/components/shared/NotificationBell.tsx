@@ -3,6 +3,7 @@ import { Bell, CheckCheck, ChevronRight } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import {
+  clearReadNotifications,
   markAllNotificationsRead,
   markNotificationRead,
 } from '../../services/notificationService';
@@ -20,8 +21,15 @@ export const NotificationBell: React.FC<{ centerPath: string }> = ({ centerPath 
         setOpen(false);
       }
     };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
   }, []);
 
   if (!currentUser) return null;
@@ -33,6 +41,8 @@ export const NotificationBell: React.FC<{ centerPath: string }> = ({ centerPath 
         onClick={() => setOpen((o) => !o)}
         className="relative p-2 rounded-lg text-charcoal-600 dark:text-[#B5BFB9] hover:bg-warm-200 dark:hover:bg-[#232B27] transition-colors"
         aria-label={`Notifications (${unreadCount} unread)`}
+        aria-expanded={open}
+        aria-haspopup="menu"
       >
         <Bell className="w-4 h-4" />
         {unreadCount > 0 && (
@@ -53,16 +63,27 @@ export const NotificationBell: React.FC<{ centerPath: string }> = ({ centerPath 
                 {unreadCount} unread
               </p>
             </div>
-            {unreadCount > 0 && (
-              <button
-                type="button"
-                onClick={() => markAllNotificationsRead(currentUser.id)}
-                className="inline-flex items-center gap-1 text-[11px] font-semibold text-emeraldBrand hover:underline"
-              >
-                <CheckCheck className="w-3.5 h-3.5" />
-                Mark all read
-              </button>
-            )}
+            <div className="flex items-center gap-2.5">
+              {unreadCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => markAllNotificationsRead(currentUser.id)}
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-emeraldBrand hover:underline"
+                >
+                  <CheckCheck className="w-3.5 h-3.5" />
+                  Mark all read
+                </button>
+              )}
+              {notifications.some((n) => n.isRead) && (
+                <button
+                  type="button"
+                  onClick={() => clearReadNotifications(currentUser.id)}
+                  className="text-[11px] font-semibold text-charcoal-500 hover:text-[#A5352E] hover:underline"
+                >
+                  Clear read
+                </button>
+              )}
+            </div>
           </div>
 
           <div className="max-h-80 overflow-y-auto divide-y divide-[#EFEBE2] dark:divide-[#242D28]">
