@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppProvider, useApp } from './context/AppContext';
 import { UserRole } from './types';
@@ -9,33 +9,91 @@ import { SeekerLayout } from './components/layouts/SeekerLayout';
 
 import { AccessDenied } from './components/shared/AccessDenied';
 import { ErrorBoundary } from './components/shared/ErrorBoundary';
-import { JobDetailView } from './components/shared/JobDetailView';
-import { NotificationsView } from './components/shared/NotificationsView';
 import { ToastContainer } from './components/ui';
 
+// Eager-load the public landing page for fast initial paint
 import { LandingPage } from './pages/public/LandingPage';
-import { ExploreJobsPage } from './pages/public/ExploreJobsPage';
-import { AboutPage } from './pages/public/AboutPage';
-import { ContactPage } from './pages/public/ContactPage';
-import { LegalPage } from './pages/public/LegalPage';
-import { SignInPage } from './pages/public/SignInPage';
-import { SignUpPage } from './pages/public/SignUpPage';
 
-import { AdminOverview } from './pages/admin/AdminOverview';
-import { AdminPostJob } from './pages/admin/AdminPostJob';
-import { AdminManageJobs } from './pages/admin/AdminManageJobs';
-import { AdminApplications } from './pages/admin/AdminApplications';
-import { AdminJobSeekers } from './pages/admin/AdminJobSeekers';
-import { AdminPosterGenerator } from './pages/admin/AdminPosterGenerator';
-import { AdminAnalytics } from './pages/admin/AdminAnalytics';
-import { AdminSettings } from './pages/admin/AdminSettings';
+// Lazy-load secondary public pages, shared views, and role dashboards
+const ExploreJobsPage = lazy(() =>
+  import('./pages/public/ExploreJobsPage').then((m) => ({ default: m.ExploreJobsPage })),
+);
+const JobDetailView = lazy(() =>
+  import('./components/shared/JobDetailView').then((m) => ({ default: m.JobDetailView })),
+);
+const NotificationsView = lazy(() =>
+  import('./components/shared/NotificationsView').then((m) => ({ default: m.NotificationsView })),
+);
+const AboutPage = lazy(() =>
+  import('./pages/public/AboutPage').then((m) => ({ default: m.AboutPage })),
+);
+const ContactPage = lazy(() =>
+  import('./pages/public/ContactPage').then((m) => ({ default: m.ContactPage })),
+);
+const LegalPage = lazy(() =>
+  import('./pages/public/LegalPage').then((m) => ({ default: m.LegalPage })),
+);
+const SignInPage = lazy(() =>
+  import('./pages/public/SignInPage').then((m) => ({ default: m.SignInPage })),
+);
+const SignUpPage = lazy(() =>
+  import('./pages/public/SignUpPage').then((m) => ({ default: m.SignUpPage })),
+);
 
-import { SeekerOverview } from './pages/seeker/SeekerOverview';
-import { SeekerProfile } from './pages/seeker/SeekerProfile';
-import { SeekerRecommendedJobs } from './pages/seeker/SeekerRecommendedJobs';
-import { SeekerApplications } from './pages/seeker/SeekerApplications';
-import { SeekerSavedJobs } from './pages/seeker/SeekerSavedJobs';
-import { SeekerSettings } from './pages/seeker/SeekerSettings';
+const AdminOverview = lazy(() =>
+  import('./pages/admin/AdminOverview').then((m) => ({ default: m.AdminOverview })),
+);
+const AdminPostJob = lazy(() =>
+  import('./pages/admin/AdminPostJob').then((m) => ({ default: m.AdminPostJob })),
+);
+const AdminManageJobs = lazy(() =>
+  import('./pages/admin/AdminManageJobs').then((m) => ({ default: m.AdminManageJobs })),
+);
+const AdminApplications = lazy(() =>
+  import('./pages/admin/AdminApplications').then((m) => ({ default: m.AdminApplications })),
+);
+const AdminJobSeekers = lazy(() =>
+  import('./pages/admin/AdminJobSeekers').then((m) => ({ default: m.AdminJobSeekers })),
+);
+const AdminPosterGenerator = lazy(() =>
+  import('./pages/admin/AdminPosterGenerator').then((m) => ({ default: m.AdminPosterGenerator })),
+);
+const AdminAnalytics = lazy(() =>
+  import('./pages/admin/AdminAnalytics').then((m) => ({ default: m.AdminAnalytics })),
+);
+const AdminSettings = lazy(() =>
+  import('./pages/admin/AdminSettings').then((m) => ({ default: m.AdminSettings })),
+);
+
+const SeekerOverview = lazy(() =>
+  import('./pages/seeker/SeekerOverview').then((m) => ({ default: m.SeekerOverview })),
+);
+const SeekerProfile = lazy(() =>
+  import('./pages/seeker/SeekerProfile').then((m) => ({ default: m.SeekerProfile })),
+);
+const SeekerRecommendedJobs = lazy(() =>
+  import('./pages/seeker/SeekerRecommendedJobs').then((m) => ({
+    default: m.SeekerRecommendedJobs,
+  })),
+);
+const SeekerApplications = lazy(() =>
+  import('./pages/seeker/SeekerApplications').then((m) => ({ default: m.SeekerApplications })),
+);
+const SeekerSavedJobs = lazy(() =>
+  import('./pages/seeker/SeekerSavedJobs').then((m) => ({ default: m.SeekerSavedJobs })),
+);
+const SeekerSettings = lazy(() =>
+  import('./pages/seeker/SeekerSettings').then((m) => ({ default: m.SeekerSettings })),
+);
+
+const RouteLoadingFallback: React.FC = () => (
+  <div className="min-h-[45vh] flex items-center justify-center p-8" role="status" aria-live="polite">
+    <div className="flex items-center gap-3 text-sm font-semibold text-charcoal-500 dark:text-[#98A49D]">
+      <span className="w-4 h-4 rounded-full border-2 border-emeraldBrand border-t-transparent animate-spin" />
+      Loading view…
+    </div>
+  </div>
+);
 
 const RequireRole: React.FC<{ role: UserRole; children: React.ReactElement }> = ({
   role,
@@ -52,87 +110,89 @@ const AppRoutes: React.FC = () => {
 
   return (
     <>
-      <Routes>
-        {/* Public Portal */}
-        <Route element={<PublicLayout />}>
-          <Route path="/" element={<LandingPage />} />
-          <Route path="/jobs" element={<ExploreJobsPage />} />
-          <Route
-            path="/jobs/:jobId"
-            element={
-              <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
-                <JobDetailView backTo="/jobs" />
-              </div>
-            }
-          />
-          <Route path="/about" element={<AboutPage />} />
-          <Route path="/contact" element={<ContactPage />} />
-          <Route path="/privacy" element={<LegalPage kind="privacy" />} />
-          <Route path="/terms" element={<LegalPage kind="terms" />} />
-          <Route path="/login" element={<SignInPage />} />
-          <Route path="/signup" element={<SignUpPage />} />
-        </Route>
+      <Suspense fallback={<RouteLoadingFallback />}>
+        <Routes>
+          {/* Public Portal */}
+          <Route element={<PublicLayout />}>
+            <Route path="/" element={<LandingPage />} />
+            <Route path="/jobs" element={<ExploreJobsPage />} />
+            <Route
+              path="/jobs/:jobId"
+              element={
+                <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
+                  <JobDetailView backTo="/jobs" />
+                </div>
+              }
+            />
+            <Route path="/about" element={<AboutPage />} />
+            <Route path="/contact" element={<ContactPage />} />
+            <Route path="/privacy" element={<LegalPage kind="privacy" />} />
+            <Route path="/terms" element={<LegalPage kind="terms" />} />
+            <Route path="/login" element={<SignInPage />} />
+            <Route path="/signup" element={<SignUpPage />} />
+          </Route>
 
-        {/* Protected Admin Dashboard */}
-        <Route
-          path="/admin"
-          element={
-            <RequireRole role="admin">
-              <AdminLayout />
-            </RequireRole>
-          }
-        >
-          <Route index element={<AdminOverview />} />
-          <Route path="post-job" element={<AdminPostJob />} />
-          <Route path="jobs" element={<AdminManageJobs />} />
-          <Route path="jobs/:jobId/edit" element={<AdminPostJob />} />
-          <Route path="applications" element={<AdminApplications />} />
-          <Route path="seekers" element={<AdminJobSeekers />} />
-          <Route path="posters" element={<AdminPosterGenerator />} />
+          {/* Protected Admin Dashboard */}
           <Route
-            path="notifications"
+            path="/admin"
             element={
-              <NotificationsView
-                title="Admin Notifications"
-                subtitle="Live alerts for new candidate registrations, applications, profile updates, and contact inquiries."
-              />
+              <RequireRole role="admin">
+                <AdminLayout />
+              </RequireRole>
             }
-          />
-          <Route path="analytics" element={<AdminAnalytics />} />
-          <Route path="settings" element={<AdminSettings />} />
-        </Route>
+          >
+            <Route index element={<AdminOverview />} />
+            <Route path="post-job" element={<AdminPostJob />} />
+            <Route path="jobs" element={<AdminManageJobs />} />
+            <Route path="jobs/:jobId/edit" element={<AdminPostJob />} />
+            <Route path="applications" element={<AdminApplications />} />
+            <Route path="seekers" element={<AdminJobSeekers />} />
+            <Route path="posters" element={<AdminPosterGenerator />} />
+            <Route
+              path="notifications"
+              element={
+                <NotificationsView
+                  title="Admin Notifications"
+                  subtitle="Live alerts for new candidate registrations, applications, profile updates, and contact inquiries."
+                />
+              }
+            />
+            <Route path="analytics" element={<AdminAnalytics />} />
+            <Route path="settings" element={<AdminSettings />} />
+          </Route>
 
-        {/* Protected Job Seeker Dashboard */}
-        <Route
-          path="/seeker"
-          element={
-            <RequireRole role="job_seeker">
-              <SeekerLayout />
-            </RequireRole>
-          }
-        >
-          <Route index element={<SeekerOverview />} />
-          <Route path="profile" element={<SeekerProfile />} />
-          <Route path="jobs" element={<ExploreJobsPage seekerMode />} />
-          <Route path="jobs/:jobId" element={<JobDetailView backTo="/seeker/jobs" />} />
-          <Route path="recommended" element={<SeekerRecommendedJobs />} />
-          <Route path="applications" element={<SeekerApplications />} />
+          {/* Protected Job Seeker Dashboard */}
           <Route
-            path="notifications"
+            path="/seeker"
             element={
-              <NotificationsView
-                title="My Notifications"
-                subtitle="Private alerts for your application updates, matching job posts, and closing deadlines."
-              />
+              <RequireRole role="job_seeker">
+                <SeekerLayout />
+              </RequireRole>
             }
-          />
-          <Route path="saved" element={<SeekerSavedJobs />} />
-          <Route path="settings" element={<SeekerSettings />} />
-        </Route>
+          >
+            <Route index element={<SeekerOverview />} />
+            <Route path="profile" element={<SeekerProfile />} />
+            <Route path="jobs" element={<ExploreJobsPage seekerMode />} />
+            <Route path="jobs/:jobId" element={<JobDetailView backTo="/seeker/jobs" />} />
+            <Route path="recommended" element={<SeekerRecommendedJobs />} />
+            <Route path="applications" element={<SeekerApplications />} />
+            <Route
+              path="notifications"
+              element={
+                <NotificationsView
+                  title="My Notifications"
+                  subtitle="Private alerts for your application updates, matching job posts, and closing deadlines."
+                />
+              }
+            />
+            <Route path="saved" element={<SeekerSavedJobs />} />
+            <Route path="settings" element={<SeekerSettings />} />
+          </Route>
 
-        {/* Fallback */}
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+          {/* Fallback */}
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </Suspense>
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
     </>
   );
