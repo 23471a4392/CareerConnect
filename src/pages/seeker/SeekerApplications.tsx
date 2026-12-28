@@ -1,12 +1,15 @@
 import React, { useMemo, useState } from 'react';
-import { CheckCircle2, Eye, FileCheck2, XCircle } from 'lucide-react';
+import { CheckCircle2, Eye, FileCheck2, Undo2, XCircle } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
-import { getRemarksForApplication } from '../../services/applicationService';
+import {
+  getRemarksForApplication,
+  withdrawApplication,
+} from '../../services/applicationService';
 import { Application, ApplicationStatus } from '../../types';
 import { formatDate, formatDateTime } from '../../utils/format';
 import { ApplicationStatusBadge } from '../../components/shared/StatusBadge';
-import { EmptyState, Modal, PageHeader } from '../../components/ui';
+import { ConfirmDialog, EmptyState, Modal, PageHeader } from '../../components/ui';
 
 const PIPELINE_STEPS: ApplicationStatus[] = ['Pending', 'Under Review', 'Shortlisted'];
 
@@ -86,9 +89,10 @@ const ApplicationTimeline: React.FC<{ status: ApplicationStatus }> = ({ status }
 };
 
 export const SeekerApplications: React.FC = () => {
-  const { currentUser, applications, db } = useApp();
+  const { currentUser, applications, db, toast } = useApp();
   const [searchParams, setSearchParams] = useSearchParams();
   const [selectedId, setSelectedId] = useState<string | null>(searchParams.get('id'));
+  const [withdrawTarget, setWithdrawTarget] = useState<Application | null>(null);
 
   // Strictly scoped to logged-in job seeker
   const myApps = useMemo(
@@ -163,14 +167,26 @@ export const SeekerApplications: React.FC = () => {
                       {app.companyName} · {app.jobCategory} · Applied {formatDate(app.appliedAt)}
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedId(app.id)}
-                    className="cc-btn-secondary py-1.5 text-xs shrink-0"
-                  >
-                    <Eye className="w-3.5 h-3.5" />
-                    View Details
-                  </button>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {(app.status === 'Pending' || app.status === 'Under Review') && (
+                      <button
+                        type="button"
+                        onClick={() => setWithdrawTarget(app)}
+                        className="cc-btn-secondary py-1.5 text-xs text-[#A5352E]"
+                      >
+                        <Undo2 className="w-3.5 h-3.5" />
+                        Withdraw
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setSelectedId(app.id)}
+                      className="cc-btn-secondary py-1.5 text-xs shrink-0"
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                      View Details
+                    </button>
+                  </div>
                 </div>
 
                 <ApplicationTimeline status={app.status} />
@@ -258,6 +274,30 @@ export const SeekerApplications: React.FC = () => {
           </div>
         )}
       </Modal>
+
+      <ConfirmDialog
+        open={Boolean(withdrawTarget)}
+        onClose={() => setWithdrawTarget(null)}
+        onConfirm={() => {
+          if (!currentUser || !withdrawTarget) return;
+          try {
+            withdrawApplication(currentUser.id, withdrawTarget.id);
+            if (selectedId === withdrawTarget.id) closeModal();
+            toast(
+              'info',
+              'Application withdrawn',
+              `${withdrawTarget.jobTitle} has been withdrawn and the administrator was notified.`,
+            );
+          } catch (err) {
+            toast('error', err instanceof Error ? err.message : 'Could not withdraw application.');
+          } finally {
+            setWithdrawTarget(null);
+          }
+        }}
+        title="Withdraw Application?"
+        description={`Withdraw your application for "${withdrawTarget?.jobTitle}" (${withdrawTarget?.id})? You can re-apply later if the role is still active before its deadline.`}
+        confirmLabel="Withdraw Application"
+      />
     </div>
   );
 };
