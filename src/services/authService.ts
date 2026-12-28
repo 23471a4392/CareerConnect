@@ -11,10 +11,17 @@ import {
 import { generateSalt, hashPassword, verifyPassword } from '../utils/crypto';
 import { generateEntityId } from '../utils/id';
 import {
+  checkLoginRateLimit,
+  recordFailedLoginAttempt,
+  resetLoginRateLimit,
+} from '../utils/rateLimit';
+import {
   isValidEmail,
   isValidPhone,
   validatePasswordStrength,
 } from '../utils/validation';
+
+const SESSION_TTL_MS = 12 * 60 * 60 * 1000; // 12 hours
 import { ensureDatabase, mutateDatabase, stripUserSecrets } from './dbService';
 import { recordAuditLog } from './auditService';
 import { appendNotification, notifyAdmins } from './notificationService';
@@ -41,6 +48,11 @@ export interface SignInInput {
 export function getCurrentSession(): Session | null {
   const session = readSession();
   if (!session) return null;
+  const createdMs = new Date(session.createdAt).getTime();
+  if (Number.isNaN(createdMs) || Date.now() - createdMs > SESSION_TTL_MS) {
+    writeSession(null);
+    return null;
+  }
   const db = ensureDatabase();
   const user = db.users.find((u) => u.id === session.userId);
   if (!user || !user.isActive || user.role !== session.role) {
@@ -159,9 +171,17 @@ export function signIn(input: SignInInput): PublicUser {
   if (!isValidEmail(email)) throw new Error('Please enter a valid email address.');
   if (!input.password) throw new Error('Please enter your password.');
 
+  const limit = checkLoginRateLimit(email);
+  if (!limit.allowed) {
+    throw new Error(
+      `Too many failed sign-in attempts. Please wait ${limit.retryAfterSeconds}s and try again.`,
+    );
+  }
+
   const db = ensureDatabase();
   const user = db.users.find((u) => u.email.toLowerCase() === email);
   if (!user || !verifyPassword(input.password, user.passwordSalt, user.passwordHash)) {
+    recordFailedLoginAttempt(email);
     throw new Error('Invalid email or password.');
   }
   if (!user.isActive) {
@@ -170,12 +190,15 @@ export function signIn(input: SignInInput): PublicUser {
     );
   }
   if (input.expectedRole && user.role !== input.expectedRole) {
+    recordFailedLoginAttempt(email);
     throw new Error(
       input.expectedRole === 'admin'
         ? 'This account does not have Administrator access.'
         : 'Please use the Administrator sign-in tab for admin accounts.',
     );
   }
+
+  resetLoginRateLimit(email);
 
   const updated = mutateDatabase((draft) => {
     const target = draft.users.find((u) => u.id === user.id)!;
