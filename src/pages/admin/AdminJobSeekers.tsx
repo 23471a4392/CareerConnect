@@ -11,8 +11,9 @@ import { Link } from 'react-router-dom';
 import { QUALIFICATIONS } from '../../constants';
 import { useApp } from '../../context/AppContext';
 import { toggleUserActiveStatus } from '../../services/authService';
+import { buildSeekersCsv } from '../../services/analyticsService';
 import { getAllSeekersWithUsers } from '../../services/profileService';
-import { formatDate } from '../../utils/format';
+import { downloadTextFile, formatDate, todayDateString } from '../../utils/format';
 import {
   ResumePreviewModal,
   triggerResumeDownload,
@@ -80,7 +81,25 @@ export const AdminJobSeekers: React.FC = () => {
     <div className="space-y-4">
       <PageHeader
         title="Job Seekers"
-        subtitle={`${filtered.length} of ${seekers.length} registered candidates · Search by skills, qualification, or view application history`}
+        subtitle={`${filtered.length} of ${seekers.length} registered candidates · Search by skills, qualification, or export directory CSV`}
+        actions={
+          <button
+            type="button"
+            className="cc-btn-secondary py-1.5 text-xs"
+            onClick={() => {
+              const csv = buildSeekersCsv(filtered);
+              downloadTextFile(
+                csv,
+                `careerconnect-candidates-${todayDateString()}.csv`,
+                'text/csv;charset=utf-8;',
+              );
+              toast('success', 'Candidates CSV exported', `${filtered.length} candidate row(s) exported.`);
+            }}
+          >
+            <Download className="w-3.5 h-3.5" />
+            Export CSV
+          </button>
+        }
       />
 
       <div className="cc-card p-3.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3">
