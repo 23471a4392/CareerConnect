@@ -19,11 +19,13 @@ import { JOB_CATEGORIES, JOB_STATUSES, JOB_TYPES } from '../../constants';
 import { useApp } from '../../context/AppContext';
 import { buildJobsCsv } from '../../services/analyticsService';
 import {
+  approveJob,
   bulkDeleteJobs,
   bulkSetJobStatus,
   cloneJob,
   deleteJob,
   filterJobs,
+  requestJobChanges,
   setJobStatus,
 } from '../../services/jobService';
 import { Job, JobCategory, JobStatus, JobType } from '../../types';
@@ -487,6 +489,38 @@ export const AdminManageJobs: React.FC = () => {
         footer={
           detailJob && (
             <>
+              {detailJob.approvalStatus !== 'Approved' && (
+                <button
+                  type="button"
+                  className="cc-btn-primary"
+                  onClick={() => {
+                    if (!currentUser) return;
+                    approveJob(currentUser.id, detailJob.id);
+                    toast('success', 'Job approved', `${detailJob.id} is approved and active.`);
+                    setDetailJob(null);
+                  }}
+                >
+                  Approve &amp; Publish
+                </button>
+              )}
+              {detailJob.approvalStatus !== 'Changes Requested' && (
+                <button
+                  type="button"
+                  className="cc-btn-secondary"
+                  onClick={() => {
+                    if (!currentUser) return;
+                    requestJobChanges(
+                      currentUser.id,
+                      detailJob.id,
+                      'Please review compensation band and required skills before publishing.',
+                    );
+                    toast('info', 'Changes requested', `${detailJob.id} moved back to Inactive.`);
+                    setDetailJob(null);
+                  }}
+                >
+                  Request Changes
+                </button>
+              )}
               {detailJob.status !== 'Closed' && (
                 <button
                   type="button"
