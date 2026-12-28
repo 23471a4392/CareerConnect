@@ -1,5 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
+  Copy,
+  Download,
   Edit3,
   Eye,
   FilePlus2,
@@ -15,9 +17,10 @@ import {
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { JOB_CATEGORIES, JOB_STATUSES, JOB_TYPES } from '../../constants';
 import { useApp } from '../../context/AppContext';
-import { deleteJob, filterJobs, setJobStatus } from '../../services/jobService';
+import { buildJobsCsv } from '../../services/analyticsService';
+import { cloneJob, deleteJob, filterJobs, setJobStatus } from '../../services/jobService';
 import { Job, JobCategory, JobStatus, JobType } from '../../types';
-import { formatDate } from '../../utils/format';
+import { downloadTextFile, formatDate, todayDateString } from '../../utils/format';
 import { PosterCanvasModal } from '../../components/shared/PosterCanvasModal';
 import { JobStatusBadge, JobTypeBadge } from '../../components/shared/StatusBadge';
 import { ConfirmDialog, EmptyState, Modal, PageHeader } from '../../components/ui';
@@ -79,13 +82,29 @@ export const AdminManageJobs: React.FC = () => {
     setDeleteTarget(null);
   };
 
+  const handleClone = (job: Job) => {
+    if (!currentUser) return;
+    const { job: cloned } = cloneJob(currentUser.id, job.id);
+    toast('success', `Draft cloned (${cloned.id})`, 'Saved as Inactive so you can edit before publishing.');
+  };
+
+  const handleExportCsv = () => {
+    const csv = buildJobsCsv(filtered, appCounts);
+    downloadTextFile(csv, `careerconnect-jobs-${todayDateString()}.csv`, 'text/csv;charset=utf-8;');
+    toast('success', 'Jobs CSV exported', `${filtered.length} job posting(s) exported.`);
+  };
+
   return (
     <div className="space-y-4">
       <PageHeader
         title="Manage Jobs"
-        subtitle={`${filtered.length} of ${jobs.length} postings shown · Edit, toggle status, review applicants, or download posters`}
+        subtitle={`${filtered.length} of ${jobs.length} postings shown · Edit, clone, export CSV, toggle status, or download posters`}
         actions={
           <>
+            <button type="button" onClick={handleExportCsv} className="cc-btn-secondary py-1.5 text-xs">
+              <Download className="w-3.5 h-3.5" />
+              Export CSV
+            </button>
             <div className="flex items-center rounded-lg border border-[#D8D2C6] dark:border-[#34403A] p-0.5 bg-white dark:bg-[#181E1B]">
               <button
                 type="button"
@@ -251,6 +270,15 @@ export const AdminManageJobs: React.FC = () => {
                         </Link>
                         <button
                           type="button"
+                          onClick={() => handleClone(job)}
+                          className="p-1.5 rounded hover:bg-warm-200 dark:hover:bg-[#2A332E]"
+                          title="Clone as Draft"
+                          aria-label="Clone Job as Draft"
+                        >
+                          <Copy className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => handleToggleActive(job)}
                           className={`p-1.5 rounded ${
                             job.status === 'Active'
@@ -313,6 +341,13 @@ export const AdminManageJobs: React.FC = () => {
                 <Link to={`/admin/jobs/${job.id}/edit`} className="cc-btn-secondary py-1 px-2.5 text-[11px]">
                   Edit
                 </Link>
+                <button
+                  type="button"
+                  onClick={() => handleClone(job)}
+                  className="cc-btn-secondary py-1 px-2.5 text-[11px]"
+                >
+                  Clone
+                </button>
                 <button
                   type="button"
                   onClick={() => navigate(`/admin/applications?jobId=${job.id}`)}
