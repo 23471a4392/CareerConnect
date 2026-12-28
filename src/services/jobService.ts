@@ -7,10 +7,11 @@ import {
   JobPoster,
   JobStatus,
   JobType,
+  SavedJobCollection,
   WorkMode,
 } from '../types';
 import { isDeadlinePassed, parseSalaryToAnnualInr } from '../utils/format';
-import { generateJobId } from '../utils/id';
+import { generateEntityId, generateJobId } from '../utils/id';
 import { isValidOptionalUrl } from '../utils/validation';
 import { assertAdmin, assertJobSeeker, ensureDatabase, getOriginUrl, mutateDatabase } from './dbService';
 import { appendNotification } from './notificationService';
@@ -345,8 +346,75 @@ export function toggleSaveJob(seekerUserId: string, jobId: string): boolean {
     const exists = profile.savedJobIds.includes(jobId);
     if (exists) {
       profile.savedJobIds = profile.savedJobIds.filter((id) => id !== jobId);
+      if (profile.savedCollections) {
+        for (const col of profile.savedCollections) {
+          col.jobIds = col.jobIds.filter((id) => id !== jobId);
+        }
+      }
     } else {
       profile.savedJobIds.push(jobId);
+    }
+    profile.updatedAt = new Date().toISOString();
+    return !exists;
+  });
+}
+
+export function createSavedCollection(
+  seekerUserId: string,
+  rawName: string,
+): SavedJobCollection {
+  const name = rawName.trim();
+  if (name.length < 2) throw new Error('Collection name must be at least 2 characters.');
+
+  return mutateDatabase((db) => {
+    assertJobSeeker(db, seekerUserId);
+    const profile = db.profiles.find((p) => p.userId === seekerUserId);
+    if (!profile) throw new Error('Candidate profile not found.');
+    const collections = profile.savedCollections ?? (profile.savedCollections = []);
+    if (collections.some((c) => c.name.toLowerCase() === name.toLowerCase())) {
+      throw new Error('A collection with this name already exists.');
+    }
+    const collection: SavedJobCollection = {
+      id: generateEntityId('COL'),
+      name,
+      jobIds: [],
+      createdAt: new Date().toISOString(),
+    };
+    collections.push(collection);
+    profile.updatedAt = collection.createdAt;
+    return { ...collection };
+  });
+}
+
+export function deleteSavedCollection(seekerUserId: string, collectionId: string): void {
+  mutateDatabase((db) => {
+    assertJobSeeker(db, seekerUserId);
+    const profile = db.profiles.find((p) => p.userId === seekerUserId);
+    if (!profile || !profile.savedCollections) return;
+    profile.savedCollections = profile.savedCollections.filter((c) => c.id !== collectionId);
+    profile.updatedAt = new Date().toISOString();
+  });
+}
+
+export function toggleJobInCollection(
+  seekerUserId: string,
+  collectionId: string,
+  jobId: string,
+): boolean {
+  return mutateDatabase((db) => {
+    assertJobSeeker(db, seekerUserId);
+    const profile = db.profiles.find((p) => p.userId === seekerUserId);
+    if (!profile) throw new Error('Candidate profile not found.');
+    const col = profile.savedCollections?.find((c) => c.id === collectionId);
+    if (!col) throw new Error('Collection not found.');
+    if (!profile.savedJobIds.includes(jobId)) {
+      profile.savedJobIds.push(jobId);
+    }
+    const exists = col.jobIds.includes(jobId);
+    if (exists) {
+      col.jobIds = col.jobIds.filter((id) => id !== jobId);
+    } else {
+      col.jobIds.push(jobId);
     }
     profile.updatedAt = new Date().toISOString();
     return !exists;
