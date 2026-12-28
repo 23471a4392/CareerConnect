@@ -14,6 +14,7 @@ import { isDeadlinePassed, parseSalaryToAnnualInr } from '../utils/format';
 import { generateEntityId, generateJobId } from '../utils/id';
 import { isValidOptionalUrl } from '../utils/validation';
 import { assertAdmin, assertJobSeeker, ensureDatabase, getOriginUrl, mutateDatabase } from './dbService';
+import { recordAuditLog } from './auditService';
 import { appendNotification } from './notificationService';
 
 export interface JobInput {
@@ -135,7 +136,7 @@ export function createJob(
   validateJobInput(input);
 
   return mutateDatabase((db) => {
-    assertAdmin(db, adminUserId);
+    const admin = assertAdmin(db, adminUserId);
     const now = new Date().toISOString();
     const existingIds = new Set(db.jobs.map((j) => j.id));
     const jobId = generateJobId(existingIds);
@@ -169,6 +170,14 @@ export function createJob(
     };
 
     db.jobs.unshift(job);
+    recordAuditLog(db, {
+      actorId: admin.id,
+      actorName: admin.fullName,
+      action: 'job_created',
+      targetType: 'job',
+      targetId: job.id,
+      summary: `Posted "${job.title}" at ${job.companyName} (${job.status})`,
+    });
 
     const targetUrl = job.applicationUrl || `${getOriginUrl()}/jobs/${job.id}`;
     const poster: JobPoster = {
@@ -287,18 +296,27 @@ export function updateJob(
 
 export function setJobStatus(adminUserId: string, jobId: string, status: JobStatus): Job {
   return mutateDatabase((db) => {
-    assertAdmin(db, adminUserId);
+    const admin = assertAdmin(db, adminUserId);
     const job = db.jobs.find((j) => j.id === jobId);
     if (!job) throw new Error('Job posting not found.');
+    const prev = job.status;
     job.status = status;
     job.updatedAt = new Date().toISOString();
+    recordAuditLog(db, {
+      actorId: admin.id,
+      actorName: admin.fullName,
+      action: 'job_status_changed',
+      targetType: 'job',
+      targetId: job.id,
+      summary: `Changed "${job.title}" status from ${prev} to ${status}`,
+    });
     return { ...job };
   });
 }
 
 export function cloneJob(adminUserId: string, jobId: string): { job: Job; poster: JobPoster } {
   return mutateDatabase((db) => {
-    assertAdmin(db, adminUserId);
+    const admin = assertAdmin(db, adminUserId);
     const source = db.jobs.find((j) => j.id === jobId);
     if (!source) throw new Error('Source job posting not found.');
 
@@ -317,6 +335,14 @@ export function cloneJob(adminUserId: string, jobId: string): { job: Job; poster
       updatedAt: now,
     };
     db.jobs.unshift(cloned);
+    recordAuditLog(db, {
+      actorId: admin.id,
+      actorName: admin.fullName,
+      action: 'job_cloned',
+      targetType: 'job',
+      targetId: cloned.id,
+      summary: `Cloned "${source.title}" (${source.id}) as draft ${cloned.id}`,
+    });
 
     const targetUrl = cloned.applicationUrl || `${getOriginUrl()}/jobs/${cloned.id}`;
     const poster: JobPoster = {
@@ -367,14 +393,22 @@ export function updateJobApplicationUrl(
 
 export function deleteJob(adminUserId: string, jobId: string): void {
   mutateDatabase((db) => {
-    assertAdmin(db, adminUserId);
-    const exists = db.jobs.some((j) => j.id === jobId);
-    if (!exists) throw new Error('Job posting not found.');
+    const admin = assertAdmin(db, adminUserId);
+    const target = db.jobs.find((j) => j.id === jobId);
+    if (!target) throw new Error('Job posting not found.');
     db.jobs = db.jobs.filter((j) => j.id !== jobId);
     db.posters = db.posters.filter((p) => p.jobId !== jobId);
     for (const profile of db.profiles) {
       profile.savedJobIds = profile.savedJobIds.filter((id) => id !== jobId);
     }
+    recordAuditLog(db, {
+      actorId: admin.id,
+      actorName: admin.fullName,
+      action: 'job_deleted',
+      targetType: 'job',
+      targetId: target.id,
+      summary: `Deleted job "${target.title}" at ${target.companyName}`,
+    });
   });
 }
 

@@ -2,6 +2,7 @@ import { AdminRemark, Application, ApplicationStatus, ResumeFileMeta } from '../
 import { isDeadlinePassed } from '../utils/format';
 import { generateApplicationId, generateEntityId } from '../utils/id';
 import { assertAdmin, assertJobSeeker, ensureDatabase, mutateDatabase } from './dbService';
+import { recordAuditLog } from './auditService';
 import { appendNotification, notifyAdmins } from './notificationService';
 
 export interface SubmitApplicationInput {
@@ -202,6 +203,16 @@ export function updateApplicationStatus(
         note: cleanedRemark || `Status changed to ${newStatus}.`,
         updatedBy: admin.fullName,
         updatedAt: now,
+      });
+      recordAuditLog(db, {
+        actorId: admin.id,
+        actorName: admin.fullName,
+        action: statusChanged ? 'application_status_changed' : 'application_remark_added',
+        targetType: 'application',
+        targetId: app.id,
+        summary: statusChanged
+          ? `Set ${app.candidateName}'s application (${app.jobTitle}) to ${newStatus}`
+          : `Added remark on ${app.candidateName}'s application (${app.jobTitle})`,
       });
     }
 

@@ -61,6 +61,9 @@ const AdminPosterGenerator = lazy(() =>
 const AdminAnalytics = lazy(() =>
   import('./pages/admin/AdminAnalytics').then((m) => ({ default: m.AdminAnalytics })),
 );
+const AdminAuditLogs = lazy(() =>
+  import('./pages/admin/AdminAuditLogs').then((m) => ({ default: m.AdminAuditLogs })),
+);
 const AdminSettings = lazy(() =>
   import('./pages/admin/AdminSettings').then((m) => ({ default: m.AdminSettings })),
 );
@@ -158,6 +161,7 @@ const AppRoutes: React.FC = () => {
               }
             />
             <Route path="analytics" element={<AdminAnalytics />} />
+            <Route path="audit-logs" element={<AdminAuditLogs />} />
             <Route path="settings" element={<AdminSettings />} />
           </Route>
 
