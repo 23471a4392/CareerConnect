@@ -20,14 +20,8 @@ export const MessagesView: React.FC = () => {
   }, [currentUser, usersPublic]);
 
   const [selectedContactId, setSelectedContactId] = useState<string>('');
-
-  useEffect(() => {
-    if (!selectedContactId && contacts.length > 0) {
-      setSelectedContactId(contacts[0].id);
-    }
-  }, [contacts, selectedContactId]);
-
-  const selectedContact = contacts.find((c) => c.id === selectedContactId) || null;
+  const activeContactId = selectedContactId || contacts[0]?.id || '';
+  const selectedContact = contacts.find((c) => c.id === activeContactId) || null;
 
   const messages = useMemo(() => {
     void db.messages;
@@ -88,7 +82,7 @@ export const MessagesView: React.FC = () => {
             </p>
             {contacts.map((c) => {
               const unread = unreadByContact(c.id);
-              const active = c.id === selectedContactId;
+              const active = c.id === activeContactId;
               return (
                 <button
                   key={c.id}
