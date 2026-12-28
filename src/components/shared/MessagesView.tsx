@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { MessageSquare, Send } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import {
   getMessagesBetween,
@@ -11,6 +12,8 @@ import { Avatar, EmptyState, PageHeader } from '../ui';
 
 export const MessagesView: React.FC = () => {
   const { currentUser, usersPublic, db, toast } = useApp();
+  const [searchParams] = useSearchParams();
+  const requestedUserId = searchParams.get('userId') || '';
   const [draft, setDraft] = useState('');
 
   const contacts = useMemo(() => {
@@ -20,7 +23,8 @@ export const MessagesView: React.FC = () => {
   }, [currentUser, usersPublic]);
 
   const [selectedContactId, setSelectedContactId] = useState<string>('');
-  const activeContactId = selectedContactId || contacts[0]?.id || '';
+  const deepLinkedId = contacts.some((c) => c.id === requestedUserId) ? requestedUserId : '';
+  const activeContactId = selectedContactId || deepLinkedId || contacts[0]?.id || '';
   const selectedContact = contacts.find((c) => c.id === activeContactId) || null;
 
   const messages = useMemo(() => {
