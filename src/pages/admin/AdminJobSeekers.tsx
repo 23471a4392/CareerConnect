@@ -1,8 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import {
+  BadgeCheck,
   Download,
   Eye,
   FileText,
+  MessageSquare,
   Power,
   Search,
   Users,
@@ -12,7 +14,7 @@ import { QUALIFICATIONS } from '../../constants';
 import { useApp } from '../../context/AppContext';
 import { toggleUserActiveStatus } from '../../services/authService';
 import { buildSeekersCsv } from '../../services/analyticsService';
-import { getAllSeekersWithUsers } from '../../services/profileService';
+import { getAllSeekersWithUsers, setSeekerVerification } from '../../services/profileService';
 import { downloadTextFile, formatDate, todayDateString } from '../../utils/format';
 import {
   ResumePreviewModal,
@@ -180,7 +182,15 @@ export const AdminJobSeekers: React.FC = () => {
                       <div className="flex items-center gap-2.5">
                         <Avatar name={s.fullName} blobId={s.profile?.photoBlobId} size="sm" />
                         <div className="min-w-0">
-                          <p className="font-bold text-xs sm:text-sm truncate">{s.fullName}</p>
+                          <p className="font-bold text-xs sm:text-sm truncate flex items-center gap-1">
+                            <span className="truncate">{s.fullName}</span>
+                            {s.profile?.isVerified && (
+                              <BadgeCheck
+                                className="w-3.5 h-3.5 text-emeraldBrand shrink-0"
+                                aria-label="Verified candidate"
+                              />
+                            )}
+                          </p>
                           <p className="text-[11px] text-charcoal-500 truncate">{s.email}</p>
                         </div>
                       </div>
@@ -278,6 +288,39 @@ export const AdminJobSeekers: React.FC = () => {
         title={selectedSeeker?.fullName || ''}
         subtitle={selectedSeeker ? `${selectedSeeker.email} · Joined ${formatDate(selectedSeeker.createdAt)}` : ''}
         maxWidthClass="max-w-3xl"
+        footer={
+          selectedSeeker && (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!currentUser) return;
+                  const next = !selectedSeeker.profile?.isVerified;
+                  setSeekerVerification(currentUser.id, selectedSeeker.id, next);
+                  toast(
+                    'success',
+                    next ? 'Candidate verified' : 'Verification removed',
+                    next
+                      ? `${selectedSeeker.fullName} received a Verified badge notification.`
+                      : `Verified badge removed from ${selectedSeeker.fullName}.`,
+                  );
+                }}
+                className={selectedSeeker.profile?.isVerified ? 'cc-btn-secondary' : 'cc-btn-primary'}
+              >
+                <BadgeCheck className="w-4 h-4" />
+                {selectedSeeker.profile?.isVerified ? 'Remove Verification' : 'Verify Profile'}
+              </button>
+              <Link
+                to={`/admin/messages?userId=${selectedSeeker.id}`}
+                onClick={() => setSelectedId(null)}
+                className="cc-btn-secondary"
+              >
+                <MessageSquare className="w-4 h-4" />
+                Message Candidate
+              </Link>
+            </>
+          )
+        }
       >
         {selectedSeeker && (
           <div className="space-y-5 text-xs sm:text-sm">

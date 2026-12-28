@@ -6,8 +6,9 @@ import {
   ResumeFileMeta,
 } from '../types';
 import { isValidOptionalUrl, isValidPhone } from '../utils/validation';
-import { assertJobSeeker, ensureDatabase, mutateDatabase } from './dbService';
-import { notifyAdmins } from './notificationService';
+import { recordAuditLog } from './auditService';
+import { assertAdmin, assertJobSeeker, ensureDatabase, mutateDatabase } from './dbService';
+import { appendNotification, notifyAdmins } from './notificationService';
 
 export interface ProfileUpdateInput {
   fullName: string;
@@ -126,5 +127,46 @@ export function updateSeekerPreferences(
     if (!profile) throw new Error('Candidate profile not found.');
     profile.preferences = { ...preferences };
     profile.updatedAt = new Date().toISOString();
+  });
+}
+
+export function setSeekerVerification(
+  adminUserId: string,
+  seekerUserId: string,
+  verified: boolean,
+): JobSeekerProfile {
+  return mutateDatabase((db) => {
+    const admin = assertAdmin(db, adminUserId);
+    const profile = db.profiles.find((p) => p.userId === seekerUserId);
+    if (!profile) throw new Error('Candidate profile not found.');
+
+    const now = new Date().toISOString();
+    profile.isVerified = verified;
+    profile.verifiedAt = verified ? now : undefined;
+    profile.updatedAt = now;
+
+    recordAuditLog(db, {
+      actorId: admin.id,
+      actorName: admin.fullName,
+      action: 'user_status_changed',
+      targetType: 'user',
+      targetId: seekerUserId,
+      summary: verified
+        ? `Marked candidate "${profile.fullName}" profile as Verified`
+        : `Removed Verified badge from candidate "${profile.fullName}"`,
+    });
+
+    if (verified) {
+      appendNotification(db, {
+        recipientId: seekerUserId,
+        recipientRole: 'job_seeker',
+        type: 'profile_updated',
+        title: 'Profile Verified',
+        message: 'Your CareerConnect candidate profile has been verified by the recruitment administrator.',
+        actionUrl: '/seeker/profile',
+      });
+    }
+
+    return { ...profile };
   });
 }

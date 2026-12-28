@@ -112,6 +112,8 @@ export interface JobSeekerProfile {
   bio: string;
   savedJobIds: string[];
   savedCollections?: SavedJobCollection[];
+  isVerified?: boolean;
+  verifiedAt?: string;
   preferences: NotificationPreferences;
   updatedAt: string;
 }
