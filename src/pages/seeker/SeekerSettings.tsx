@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
-import { Bell, Moon, Save, ShieldCheck, Sun } from 'lucide-react';
+import { Bell, Download, Moon, Save, ShieldCheck, Sun } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { changePassword } from '../../services/authService';
 import { updateSeekerPreferences } from '../../services/profileService';
+import { downloadTextFile, todayDateString } from '../../utils/format';
 import { PageHeader } from '../../components/ui';
 
 export const SeekerSettings: React.FC = () => {
-  const { currentUser, currentProfile, themeMode, toggleTheme, toast } = useApp();
+  const { currentUser, currentProfile, db, themeMode, toggleTheme, toast } = useApp();
   const [prefs, setPrefs] = useState(
     currentProfile?.preferences || {
       jobAlerts: true,
@@ -108,6 +109,44 @@ export const SeekerSettings: React.FC = () => {
         </div>
         <button type="submit" className="cc-btn-dark">Update Password</button>
       </form>
+
+      <div className="cc-card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 className="text-sm font-extrabold">Download My Data</h2>
+          <p className="text-xs text-charcoal-500 mt-0.5">
+            Export a JSON copy of your own profile, applications, interviews, offers, messages, and notifications.
+          </p>
+        </div>
+        <button
+          type="button"
+          className="cc-btn-secondary shrink-0"
+          onClick={() => {
+            const snapshot = {
+              exportedAt: new Date().toISOString(),
+              account: currentUser,
+              profile: currentProfile,
+              applications: db.applications.filter((a) => a.candidateId === currentUser.id),
+              interviews: (db.interviews || []).filter((i) => i.candidateId === currentUser.id),
+              offers: (db.offers || []).filter(
+                (o) => o.candidateId === currentUser.id && o.status !== 'Draft',
+              ),
+              messages: (db.messages || []).filter(
+                (m) => m.senderId === currentUser.id || m.recipientId === currentUser.id,
+              ),
+              notifications: db.notifications.filter((n) => n.recipientId === currentUser.id),
+            };
+            downloadTextFile(
+              JSON.stringify(snapshot, null, 2),
+              `careerconnect-my-data-${todayDateString()}.json`,
+              'application/json',
+            );
+            toast('success', 'Data export ready', 'Downloaded your personal CareerConnect archive.');
+          }}
+        >
+          <Download className="w-4 h-4" />
+          Export JSON
+        </button>
+      </div>
     </div>
   );
 };
