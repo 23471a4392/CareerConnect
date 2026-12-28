@@ -30,6 +30,7 @@ export const PublicLayout: React.FC = () => {
     { label: 'Features', action: () => scrollToSection('features') },
     { label: 'How It Works', action: () => scrollToSection('how-it-works') },
     { label: 'Explore Jobs', to: '/jobs' },
+    { label: 'Companies', to: '/companies' },
     { label: 'Contact', to: '/contact' },
   ];
 

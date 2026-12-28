@@ -18,6 +18,9 @@ import { LandingPage } from './pages/public/LandingPage';
 const ExploreJobsPage = lazy(() =>
   import('./pages/public/ExploreJobsPage').then((m) => ({ default: m.ExploreJobsPage })),
 );
+const CompaniesPage = lazy(() =>
+  import('./pages/public/CompaniesPage').then((m) => ({ default: m.CompaniesPage })),
+);
 const JobDetailView = lazy(() =>
   import('./components/shared/JobDetailView').then((m) => ({ default: m.JobDetailView })),
 );
@@ -119,6 +122,7 @@ const AppRoutes: React.FC = () => {
           <Route element={<PublicLayout />}>
             <Route path="/" element={<LandingPage />} />
             <Route path="/jobs" element={<ExploreJobsPage />} />
+            <Route path="/companies" element={<CompaniesPage />} />
             <Route
               path="/jobs/:jobId"
               element={
