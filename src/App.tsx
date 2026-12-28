@@ -8,6 +8,7 @@ import { AdminLayout } from './components/layouts/AdminLayout';
 import { SeekerLayout } from './components/layouts/SeekerLayout';
 
 import { AccessDenied } from './components/shared/AccessDenied';
+import { ErrorBoundary } from './components/shared/ErrorBoundary';
 import { JobDetailView } from './components/shared/JobDetailView';
 import { NotificationsView } from './components/shared/NotificationsView';
 import { ToastContainer } from './components/ui';
@@ -139,11 +140,13 @@ const AppRoutes: React.FC = () => {
 
 export function App() {
   return (
-    <AppProvider>
-      <BrowserRouter>
-        <AppRoutes />
-      </BrowserRouter>
-    </AppProvider>
+    <ErrorBoundary>
+      <AppProvider>
+        <BrowserRouter>
+          <AppRoutes />
+        </BrowserRouter>
+      </AppProvider>
+    </ErrorBoundary>
   );
 }
 
