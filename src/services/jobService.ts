@@ -296,6 +296,46 @@ export function setJobStatus(adminUserId: string, jobId: string, status: JobStat
   });
 }
 
+export function cloneJob(adminUserId: string, jobId: string): { job: Job; poster: JobPoster } {
+  return mutateDatabase((db) => {
+    assertAdmin(db, adminUserId);
+    const source = db.jobs.find((j) => j.id === jobId);
+    if (!source) throw new Error('Source job posting not found.');
+
+    const now = new Date().toISOString();
+    const existingIds = new Set(db.jobs.map((j) => j.id));
+    const newId = generateJobId(existingIds);
+
+    const cloned: Job = {
+      ...source,
+      id: newId,
+      title: `${source.title} (Copy)`,
+      requiredSkills: [...source.requiredSkills],
+      status: 'Inactive',
+      createdBy: adminUserId,
+      createdAt: now,
+      updatedAt: now,
+    };
+    db.jobs.unshift(cloned);
+
+    const targetUrl = cloned.applicationUrl || `${getOriginUrl()}/jobs/${cloned.id}`;
+    const poster: JobPoster = {
+      id: `PST-${cloned.id}`,
+      jobId: cloned.id,
+      theme: db.settings.defaultPosterTheme || 'emerald',
+      format: db.settings.defaultPosterFormat || 'portrait',
+      targetUrl,
+      shareCaption: buildPosterCaption(cloned, targetUrl),
+      version: 1,
+      generatedAt: now,
+      updatedAt: now,
+    };
+    db.posters.unshift(poster);
+
+    return { job: { ...cloned }, poster: { ...poster } };
+  });
+}
+
 export function updateJobApplicationUrl(
   adminUserId: string,
   jobId: string,
