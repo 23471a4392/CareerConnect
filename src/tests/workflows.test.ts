@@ -23,6 +23,7 @@ import {
 } from '../services/authService';
 import { ensureDatabase } from '../services/dbService';
 import {
+  cloneJob,
   createJob,
   createSavedCollection,
   deleteJob,
@@ -481,5 +482,17 @@ describe('CareerConnect End-to-End Workflows & Security', () => {
     expect(
       readDatabase()!.profiles.find((p) => p.userId === ananya.id)?.savedCollections,
     ).toHaveLength(0);
+  });
+
+  it('Admin can clone a job posting as an Inactive draft with its own poster', () => {
+    const admin = signIn({ email: DEMO_ADMIN_EMAIL, password: DEMO_ADMIN_HINT_PW, expectedRole: 'admin' });
+    const source = ensureDatabase().jobs[0];
+    const { job: cloned, poster } = cloneJob(admin.id, source.id);
+
+    expect(cloned.id).not.toBe(source.id);
+    expect(cloned.status).toBe('Inactive');
+    expect(cloned.title).toBe(`${source.title} (Copy)`);
+    expect(poster.jobId).toBe(cloned.id);
+    expect(getPosterForJob(cloned.id)?.id).toBe(poster.id);
   });
 });
