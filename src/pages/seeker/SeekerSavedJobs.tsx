@@ -1,13 +1,15 @@
 import React, { useMemo, useState } from 'react';
-import { Bookmark, FolderPlus, Trash2 } from 'lucide-react';
+import { Bookmark, Download, FolderPlus, Trash2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
+import { buildJobsCsv } from '../../services/analyticsService';
 import {
   createSavedCollection,
   deleteSavedCollection,
   toggleJobInCollection,
   toggleSaveJob,
 } from '../../services/jobService';
+import { downloadTextFile, todayDateString } from '../../utils/format';
 import { JobCard } from '../../components/shared/JobCard';
 import { ConfirmDialog, EmptyState, PageHeader } from '../../components/ui';
 
@@ -15,6 +17,8 @@ export const SeekerSavedJobs: React.FC = () => {
   const { currentUser, currentProfile, jobs, applications, toast } = useApp();
   const [selectedCollectionId, setSelectedCollectionId] = useState<string>('all');
   const [newCollectionName, setNewCollectionName] = useState('');
+  const [sortBy, setSortBy] = useState<'latest' | 'deadline' | 'salary_desc' | 'title'>('deadline');
+  const [activeOnly, setActiveOnly] = useState(false);
   const [deleteColTarget, setDeleteColTarget] = useState<{ id: string; name: string } | null>(null);
 
   const collections = useMemo(
@@ -25,14 +29,31 @@ export const SeekerSavedJobs: React.FC = () => {
   const savedJobs = useMemo(() => {
     if (!currentProfile) return [];
     const savedSet = new Set(currentProfile.savedJobIds);
-    if (selectedCollectionId === 'all') {
-      return jobs.filter((j) => savedSet.has(j.id));
+    const col =
+      selectedCollectionId === 'all'
+        ? undefined
+        : collections.find((c) => c.id === selectedCollectionId);
+    const colSet = col ? new Set(col.jobIds) : null;
+
+    const list = jobs.filter((j) => {
+      if (!savedSet.has(j.id)) return false;
+      if (colSet && !colSet.has(j.id)) return false;
+      if (activeOnly && j.status !== 'Active') return false;
+      return true;
+    });
+
+    switch (sortBy) {
+      case 'deadline':
+        return list.sort((a, b) => a.deadline.localeCompare(b.deadline));
+      case 'salary_desc':
+        return list.sort((a, b) => b.salaryMinAnnualInr - a.salaryMinAnnualInr);
+      case 'title':
+        return list.sort((a, b) => a.title.localeCompare(b.title));
+      case 'latest':
+      default:
+        return list.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     }
-    const col = collections.find((c) => c.id === selectedCollectionId);
-    if (!col) return jobs.filter((j) => savedSet.has(j.id));
-    const colSet = new Set(col.jobIds);
-    return jobs.filter((j) => savedSet.has(j.id) && colSet.has(j.id));
-  }, [jobs, currentProfile, selectedCollectionId, collections]);
+  }, [jobs, currentProfile, selectedCollectionId, collections, activeOnly, sortBy]);
 
   const appliedIds = useMemo(
     () =>
@@ -61,6 +82,47 @@ export const SeekerSavedJobs: React.FC = () => {
       <PageHeader
         title="Saved Jobs & Collections"
         subtitle={`${currentProfile.savedJobIds.length} bookmarked opening${currentProfile.savedJobIds.length === 1 ? '' : 's'} · Organize roles into custom collections`}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-charcoal-600 dark:text-[#B5BFB9] cursor-pointer mr-1">
+              <input
+                type="checkbox"
+                checked={activeOnly}
+                onChange={(e) => setActiveOnly(e.target.checked)}
+              />
+              Active only
+            </label>
+            <select
+              className="cc-input py-1.5 text-xs w-40"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
+              aria-label="Sort saved jobs"
+            >
+              <option value="deadline">Closing Soonest</option>
+              <option value="salary_desc">Highest Salary</option>
+              <option value="latest">Latest Posted</option>
+              <option value="title">Title (A–Z)</option>
+            </select>
+            {savedJobs.length > 0 && (
+              <button
+                type="button"
+                className="cc-btn-secondary py-1.5 text-xs"
+                onClick={() => {
+                  const csv = buildJobsCsv(savedJobs, {});
+                  downloadTextFile(
+                    csv,
+                    `my-saved-jobs-${todayDateString()}.csv`,
+                    'text/csv;charset=utf-8;',
+                  );
+                  toast('success', 'Saved jobs CSV exported', `${savedJobs.length} job row(s) exported.`);
+                }}
+              >
+                <Download className="w-3.5 h-3.5" />
+                Export CSV
+              </button>
+            )}
+          </div>
+        }
       />
 
       {/* Collection Tabs + Quick Create */}
