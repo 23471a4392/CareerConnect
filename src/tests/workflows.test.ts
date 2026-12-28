@@ -23,6 +23,7 @@ import {
 } from '../services/authService';
 import { ensureDatabase } from '../services/dbService';
 import {
+  approveJob,
   bulkDeleteJobs,
   bulkSetJobStatus,
   cloneJob,
@@ -32,6 +33,7 @@ import {
   deleteSavedCollection,
   filterJobs,
   getJobById,
+  requestJobChanges,
   setJobStatus,
   toggleJobInCollection,
   toggleSaveJob,
@@ -504,5 +506,14 @@ describe('CareerConnect End-to-End Workflows & Security', () => {
     expect(bulkDeleteJobs(admin.id, [cloned.id, second.id])).toBe(2);
     expect(getJobById(cloned.id)).toBeUndefined();
     expect(getJobById(second.id)).toBeUndefined();
+
+    // Approval workflow
+    const draft = cloneJob(admin.id, source.id).job;
+    const requested = requestJobChanges(admin.id, draft.id, 'Clarify shift hours.');
+    expect(requested.approvalStatus).toBe('Changes Requested');
+    expect(requested.status).toBe('Inactive');
+    const approved = approveJob(admin.id, draft.id, 'Looks complete.');
+    expect(approved.approvalStatus).toBe('Approved');
+    expect(approved.status).toBe('Active');
   });
 });
