@@ -243,6 +243,46 @@ export interface AuditLogEntry {
   createdAt: string;
 }
 
+export type InterviewMode = 'Video' | 'In-Person' | 'Phone';
+export type InterviewStatus = 'Scheduled' | 'Completed' | 'Cancelled';
+
+export interface Interview {
+  id: string;
+  applicationId: string;
+  candidateId: string;
+  candidateName: string;
+  jobTitle: string;
+  companyName: string;
+  round: string;
+  scheduledAt: string;
+  mode: InterviewMode;
+  meetingLink: string;
+  interviewer: string;
+  status: InterviewStatus;
+  feedback: string;
+  rating?: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type OfferStatus = 'Draft' | 'Sent' | 'Accepted' | 'Declined';
+
+export interface JobOffer {
+  id: string;
+  applicationId: string;
+  candidateId: string;
+  candidateName: string;
+  jobTitle: string;
+  companyName: string;
+  compensation: string;
+  startDate: string;
+  expiryDate: string;
+  notes: string;
+  status: OfferStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface PortalSettings {
   portalName: string;
   supportEmail: string;
@@ -265,6 +305,8 @@ export interface DatabaseSchema {
   posters: JobPoster[];
   contactInquiries: ContactInquiry[];
   auditLogs?: AuditLogEntry[];
+  interviews?: Interview[];
+  offers?: JobOffer[];
   settings: PortalSettings;
   adminPreferences: NotificationPreferences;
 }
