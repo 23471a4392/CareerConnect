@@ -8,6 +8,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  MessageSquare,
   Settings,
   Sparkles,
   UserCircle2,
@@ -28,6 +29,7 @@ const SEEKER_NAV = [
   { to: '/seeker/applications', label: 'My Applications', icon: FileCheck2 },
   { to: '/seeker/interviews', label: 'Interviews & Offers', icon: CalendarClock },
   { to: '/seeker/notifications', label: 'Notifications', icon: Bell, badge: true },
+  { to: '/seeker/messages', label: 'Messages', icon: MessageSquare },
   { to: '/seeker/saved', label: 'Saved Jobs', icon: Bookmark },
   { to: '/seeker/settings', label: 'Settings', icon: Settings },
 ];
