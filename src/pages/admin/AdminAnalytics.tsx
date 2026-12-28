@@ -16,7 +16,7 @@ import { JOB_CATEGORIES } from '../../constants';
 import { useApp } from '../../context/AppContext';
 import { buildApplicationsCsv, computeAnalytics } from '../../services/analyticsService';
 import { JobCategory } from '../../types';
-import { downloadTextFile, todayDateString } from '../../utils/format';
+import { downloadTextFile, shiftDateDays, todayDateString } from '../../utils/format';
 import { PageHeader, StatCard } from '../../components/ui';
 
 export const AdminAnalytics: React.FC = () => {
@@ -66,7 +66,39 @@ export const AdminAnalytics: React.FC = () => {
       />
 
       {/* Filter Toolbar */}
-      <div className="cc-card p-3.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
+      <div className="cc-card p-3.5 space-y-3 print-hidden">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-charcoal-500 mr-1">
+            Quick range:
+          </span>
+          {[
+            { label: 'Last 7 days', start: shiftDateDays(-7), end: todayDateString() },
+            { label: 'Last 30 days', start: shiftDateDays(-30), end: todayDateString() },
+            { label: 'Last 90 days', start: shiftDateDays(-90), end: todayDateString() },
+            { label: 'Year to date', start: `${todayDateString().slice(0, 4)}-01-01`, end: todayDateString() },
+            { label: 'All time', start: '', end: '' },
+          ].map((preset) => {
+            const active = startDate === preset.start && endDate === preset.end;
+            return (
+              <button
+                key={preset.label}
+                type="button"
+                onClick={() => {
+                  setStartDate(preset.start);
+                  setEndDate(preset.end);
+                }}
+                className={`px-2.5 py-1 rounded-md text-[11px] font-bold border transition-colors ${
+                  active
+                    ? 'bg-emeraldBrand text-white border-emeraldBrand'
+                    : 'bg-warm-50 dark:bg-[#141916] border-[#E4DFD4] dark:border-[#2C3530] text-charcoal-600 dark:text-[#B5BFB9] hover:bg-warm-100'
+                }`}
+              >
+                {preset.label}
+              </button>
+            );
+          })}
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
         <div className="lg:col-span-3">
           <label htmlFor="an-start" className="cc-label">Start Date</label>
           <input
@@ -114,6 +146,7 @@ export const AdminAnalytics: React.FC = () => {
             <RotateCcw className="w-3.5 h-3.5" />
             Reset
           </button>
+        </div>
         </div>
       </div>
 
