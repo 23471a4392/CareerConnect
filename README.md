@@ -12,9 +12,9 @@ CareerConnect is a local-first, full-featured job portal and recruitment managem
 - Dynamic portal statistics (`Total Jobs`, `Registered Job Seekers`, `Total Applications`, `Successful Placements`) derived from live application data
 - About CareerConnect, 8 platform features, 3-step How It Works, all 11 Job Categories with live counts linking into pre-filtered Explore Jobs, and Featured Open Roles
 - **Company Directory** (`/companies`) aggregating active roles, open positions, categories, work-mode/active-only filters, and sorting (Most Active, Openings, Top Salary, A–Z)
-- **Explore Jobs** with multi-facet search, recent search history chips, popular keyword chips, and pagination (6 roles/page)
+- **Explore Jobs** with multi-facet search, removable active filter chips, recent search history chips, popular keyword chips, and pagination (6 roles/page)
 - Working Contact Inquiry form (persisted locally & dispatched to Admin Notifications), About page, Privacy Policy, and Terms & Conditions
-- Light / Dark theme toggle persisted across reloads and global `Ctrl+K` / `Cmd+K` **Command Palette** (with live job ID/title search)
+- Light / Dark theme toggle persisted across reloads and global `Ctrl+K` / `Cmd+K` **Command Palette** (accessible via keyboard or header Search button, with live job ID/title search)
 
 ### 2. Authentication, Security & Role-Based Access Control
 - Job Seeker registration with all fields (`Full Name`, `Email`, `Phone`, `Password`, `Confirm Password`, `Qualification`, `Skills`, `Preferred Category`, `Experience Level`, `Location`)
@@ -51,7 +51,7 @@ CareerConnect is a local-first, full-featured job portal and recruitment managem
 - **My Applications**: Full timeline (`Applied → Under Review → Shortlisted → Accepted / Rejected`), activity log, Admin Remarks, **Export CSV**, and **Application Withdrawal** for `Pending`/`Under Review` applications with confirmation dialog & admin alert
 - **Interviews & Offers** (`/seeker/interviews`, with **Add to Calendar `.ics`** invite downloads) and **Messages** (`/seeker/messages`)
 - **Notifications**: Strictly user-specific (one candidate cannot see another's private notifications), including deduplicated **Application Deadline Reminders**
-- **Saved Jobs & Collections**: Bookmark jobs and organize them into custom named collections
+- **Saved Jobs & Collections**: Bookmark jobs, organize into custom collections, filter active-only, sort (`Closing Soonest`, `Highest Salary`, `Latest`, `Title`), and **Export CSV**
 - **Settings**: Alert preferences, Light/Dark mode, **Download My Data (JSON)** portability export, and change password
 
 ---
@@ -95,7 +95,7 @@ Open the URL displayed by Vite (default `http://localhost:5173`).
 - `npm run dev` — Start development server
 - `npm run lint` — Run ESLint v9 checks
 - `npm run typecheck` — TypeScript strict type checking (`tsc -b --noEmit`)
-- `npm test` — Run Vitest suite (`20` test files, `57` tests)
+- `npm test` — Run Vitest suite (`22` test files, `60` tests)
 - `npm run build` — Production build to `dist/`
 - `npm run preview` — Serve the production build locally
 
@@ -113,7 +113,7 @@ src/
   context/      Reactive AppContext with live cross-tab `storage` synchronization
   components/   Reusable UI primitives, ErrorBoundary, CommandPalette, Pagination, layouts (Public/Admin/Seeker), shared modals & Poster Canvas
   pages/        public/, admin/, seeker/
-  tests/        20 automated Vitest unit & end-to-end workflow test suites (57 tests)
+  tests/        22 automated Vitest unit & end-to-end workflow test suites (60 tests)
 docs/
   DEVELOPER_ONBOARDING.md
   BACKEND_API_ROADMAP.md
