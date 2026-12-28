@@ -19,10 +19,8 @@ import {
 import { buildApplicationsCsv } from '../../services/analyticsService';
 import { Application, ApplicationStatus, JobCategory } from '../../types';
 import { downloadTextFile, formatDate, formatDateTime, todayDateString } from '../../utils/format';
-import {
-  ResumePreviewModal,
-  triggerResumeDownload,
-} from '../../components/shared/ResumePreviewModal';
+import { ResumePreviewModal } from '../../components/shared/ResumePreviewModal';
+import { triggerResumeDownload } from '../../utils/resumeDownload';
 import { ApplicationStatusBadge } from '../../components/shared/StatusBadge';
 import { Pagination } from '../../components/shared/Pagination';
 import { Avatar, EmptyState, Modal, PageHeader } from '../../components/ui';

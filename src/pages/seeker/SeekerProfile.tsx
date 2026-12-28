@@ -15,10 +15,8 @@ import { formatFileSize } from '../../utils/format';
 import { generateEntityId } from '../../utils/id';
 import { calculateProfileCompletion } from '../../utils/match';
 import { extractSkillsFromText } from '../../utils/skillExtractor';
-import {
-  ResumePreviewModal,
-  triggerResumeDownload,
-} from '../../components/shared/ResumePreviewModal';
+import { ResumePreviewModal } from '../../components/shared/ResumePreviewModal';
+import { triggerResumeDownload } from '../../utils/resumeDownload';
 import { Avatar, PageHeader, SkillTagInput } from '../../components/ui';
 
 export const SeekerProfile: React.FC = () => {
