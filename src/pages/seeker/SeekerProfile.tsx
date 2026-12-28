@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Download, Eye, FileText, Save, Upload } from 'lucide-react';
+import { Download, Eye, FileText, Plus, Save, Sparkles, Upload, X } from 'lucide-react';
 import {
   EXPERIENCE_LEVELS,
   JOB_CATEGORIES,
@@ -14,6 +14,7 @@ import { ExperienceLevel, JobCategory, ResumeFileMeta } from '../../types';
 import { formatFileSize } from '../../utils/format';
 import { generateEntityId } from '../../utils/id';
 import { calculateProfileCompletion } from '../../utils/match';
+import { extractSkillsFromText } from '../../utils/skillExtractor';
 import {
   ResumePreviewModal,
   triggerResumeDownload,
@@ -41,6 +42,7 @@ export const SeekerProfile: React.FC = () => {
   const [resume, setResume] = useState<ResumeFileMeta | undefined>(undefined);
 
   const [resumePreviewOpen, setResumePreviewOpen] = useState(false);
+  const [suggestedSkills, setSuggestedSkills] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -133,6 +135,41 @@ export const SeekerProfile: React.FC = () => {
     setPreferredCategories((prev) =>
       prev.includes(cat) ? prev.filter((c) => c !== cat) : [...prev, cat],
     );
+  };
+
+  const handleSuggestSkills = () => {
+    const sourceText = `${headline}\n${bio}`.trim();
+    if (!sourceText) {
+      toast('info', 'Add a headline or bio first', 'Type a short summary so we can detect matching skills.');
+      return;
+    }
+    const found = extractSkillsFromText(sourceText, skills);
+    setSuggestedSkills(found);
+    if (found.length === 0) {
+      toast('info', 'No new skills detected', 'All recognized skills from your headline and bio are already listed.');
+    } else {
+      toast('success', `${found.length} skill suggestion${found.length === 1 ? '' : 's'} ready`, 'Click a skill chip to add it to your profile.');
+    }
+  };
+
+  const addSuggestedSkill = (skill: string) => {
+    setSkills((prev) => (prev.some((s) => s.toLowerCase() === skill.toLowerCase()) ? prev : [...prev, skill]));
+    setSuggestedSkills((prev) => prev.filter((s) => s !== skill));
+  };
+
+  const addAllSuggestedSkills = () => {
+    setSkills((prev) => {
+      const held = new Set(prev.map((s) => s.toLowerCase()));
+      const next = [...prev];
+      for (const s of suggestedSkills) {
+        if (!held.has(s.toLowerCase())) {
+          next.push(s);
+          held.add(s.toLowerCase());
+        }
+      }
+      return next;
+    });
+    setSuggestedSkills([]);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -269,8 +306,57 @@ export const SeekerProfile: React.FC = () => {
         <div className="cc-card p-5 space-y-4">
           <h2 className="text-sm font-extrabold">Skills &amp; Preferred Job Categories</h2>
           <div>
-            <p className="cc-label">Skills</p>
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+              <p className="cc-label mb-0">Skills</p>
+              <button
+                type="button"
+                onClick={handleSuggestSkills}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-emeraldBrand hover:underline"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                Auto-Suggest Skills from Bio
+              </button>
+            </div>
             <SkillTagInput skills={skills} onChange={setSkills} />
+            {suggestedSkills.length > 0 && (
+              <div className="mt-2.5 p-3 rounded-lg bg-emeraldBrand/5 border border-emeraldBrand/20 space-y-2">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <p className="text-[11px] font-bold text-emeraldBrand">
+                    Suggested from your headline &amp; bio ({suggestedSkills.length})
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={addAllSuggestedSkills}
+                      className="text-[11px] font-bold text-emeraldBrand hover:underline"
+                    >
+                      Add All
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSuggestedSkills([])}
+                      className="inline-flex items-center text-[11px] text-charcoal-500 hover:text-charcoal-700"
+                      aria-label="Dismiss suggestions"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {suggestedSkills.map((skill) => (
+                    <button
+                      key={skill}
+                      type="button"
+                      onClick={() => addSuggestedSkill(skill)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-white dark:bg-[#141916] border border-emeraldBrand/40 text-emeraldBrand hover:bg-emeraldBrand hover:text-white transition-colors"
+                    >
+                      <Plus className="w-3 h-3" />
+                      {skill}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
           <div>
             <p className="cc-label">Preferred Job Categories * (Used for Job Alerts &amp; Recommendations)</p>
