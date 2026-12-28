@@ -30,7 +30,10 @@ import { Job, JobCategory, JobStatus, JobType } from '../../types';
 import { downloadTextFile, formatDate, todayDateString } from '../../utils/format';
 import { PosterCanvasModal } from '../../components/shared/PosterCanvasModal';
 import { JobStatusBadge, JobTypeBadge } from '../../components/shared/StatusBadge';
+import { Pagination } from '../../components/shared/Pagination';
 import { ConfirmDialog, EmptyState, Modal, PageHeader } from '../../components/ui';
+
+const JOBS_PAGE_SIZE = 8;
 
 export const AdminManageJobs: React.FC = () => {
   const { currentUser, jobs, applications, toast } = useApp();
@@ -50,6 +53,7 @@ export const AdminManageJobs: React.FC = () => {
   const [deleteTarget, setDeleteTarget] = useState<Job | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const [page, setPage] = useState(1);
 
   const appCounts = useMemo(() => {
     const map: Record<string, number> = {};
@@ -105,6 +109,13 @@ export const AdminManageJobs: React.FC = () => {
 
   const allVisibleSelected =
     filtered.length > 0 && filtered.every((j) => selectedIds.includes(j.id));
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / JOBS_PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pagedJobs = useMemo(
+    () => filtered.slice((safePage - 1) * JOBS_PAGE_SIZE, safePage * JOBS_PAGE_SIZE),
+    [filtered, safePage],
+  );
 
   const toggleSelectAll = () => {
     if (allVisibleSelected) {
@@ -282,7 +293,7 @@ export const AdminManageJobs: React.FC = () => {
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((job) => (
+                {pagedJobs.map((job) => (
                   <tr key={job.id} className="hover:bg-warm-50 dark:hover:bg-[#1D2420]">
                     <td className="cc-table-td">
                       <input
@@ -388,10 +399,19 @@ export const AdminManageJobs: React.FC = () => {
               </tbody>
             </table>
           </div>
+          <div className="px-4 pb-3 border-t border-[#EFEBE2] dark:border-[#242D28]">
+            <Pagination
+              page={safePage}
+              pageSize={JOBS_PAGE_SIZE}
+              totalItems={filtered.length}
+              onPageChange={setPage}
+            />
+          </div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          {filtered.map((job) => (
+        <>
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            {pagedJobs.map((job) => (
             <div key={job.id} className="cc-card p-4 flex flex-col justify-between gap-3">
               <div>
                 <div className="flex items-start justify-between gap-2">
@@ -448,6 +468,13 @@ export const AdminManageJobs: React.FC = () => {
             </div>
           ))}
         </div>
+        <Pagination
+          page={safePage}
+          pageSize={JOBS_PAGE_SIZE}
+          totalItems={filtered.length}
+          onPageChange={setPage}
+        />
+        </>
       )}
 
       {/* View Job Detail Modal */}
