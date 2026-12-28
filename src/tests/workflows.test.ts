@@ -23,6 +23,8 @@ import {
 } from '../services/authService';
 import { ensureDatabase } from '../services/dbService';
 import {
+  bulkDeleteJobs,
+  bulkSetJobStatus,
   cloneJob,
   createJob,
   createSavedCollection,
@@ -494,5 +496,13 @@ describe('CareerConnect End-to-End Workflows & Security', () => {
     expect(cloned.title).toBe(`${source.title} (Copy)`);
     expect(poster.jobId).toBe(cloned.id);
     expect(getPosterForJob(cloned.id)?.id).toBe(poster.id);
+
+    // Bulk status update and bulk delete
+    const second = cloneJob(admin.id, source.id).job;
+    expect(bulkSetJobStatus(admin.id, [cloned.id, second.id], 'Closed')).toBe(2);
+    expect(getJobById(cloned.id)?.status).toBe('Closed');
+    expect(bulkDeleteJobs(admin.id, [cloned.id, second.id])).toBe(2);
+    expect(getJobById(cloned.id)).toBeUndefined();
+    expect(getJobById(second.id)).toBeUndefined();
   });
 });

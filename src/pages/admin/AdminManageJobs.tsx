@@ -18,7 +18,14 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { JOB_CATEGORIES, JOB_STATUSES, JOB_TYPES } from '../../constants';
 import { useApp } from '../../context/AppContext';
 import { buildJobsCsv } from '../../services/analyticsService';
-import { cloneJob, deleteJob, filterJobs, setJobStatus } from '../../services/jobService';
+import {
+  bulkDeleteJobs,
+  bulkSetJobStatus,
+  cloneJob,
+  deleteJob,
+  filterJobs,
+  setJobStatus,
+} from '../../services/jobService';
 import { Job, JobCategory, JobStatus, JobType } from '../../types';
 import { downloadTextFile, formatDate, todayDateString } from '../../utils/format';
 import { PosterCanvasModal } from '../../components/shared/PosterCanvasModal';
@@ -41,6 +48,8 @@ export const AdminManageJobs: React.FC = () => {
   const [detailJob, setDetailJob] = useState<Job | null>(null);
   const [posterJob, setPosterJob] = useState<Job | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Job | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
 
   const appCounts = useMemo(() => {
     const map: Record<string, number> = {};
@@ -92,6 +101,38 @@ export const AdminManageJobs: React.FC = () => {
     const csv = buildJobsCsv(filtered, appCounts);
     downloadTextFile(csv, `careerconnect-jobs-${todayDateString()}.csv`, 'text/csv;charset=utf-8;');
     toast('success', 'Jobs CSV exported', `${filtered.length} job posting(s) exported.`);
+  };
+
+  const allVisibleSelected =
+    filtered.length > 0 && filtered.every((j) => selectedIds.includes(j.id));
+
+  const toggleSelectAll = () => {
+    if (allVisibleSelected) {
+      setSelectedIds([]);
+    } else {
+      setSelectedIds(filtered.map((j) => j.id));
+    }
+  };
+
+  const toggleSelectOne = (jobId: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(jobId) ? prev.filter((id) => id !== jobId) : [...prev, jobId],
+    );
+  };
+
+  const handleBulkStatus = (nextStatus: JobStatus) => {
+    if (!currentUser || selectedIds.length === 0) return;
+    const count = bulkSetJobStatus(currentUser.id, selectedIds, nextStatus);
+    setSelectedIds([]);
+    toast('success', `Bulk status updated`, `${count} job(s) marked ${nextStatus}.`);
+  };
+
+  const handleBulkDelete = () => {
+    if (!currentUser || selectedIds.length === 0) return;
+    const count = bulkDeleteJobs(currentUser.id, selectedIds);
+    setSelectedIds([]);
+    setBulkDeleteOpen(false);
+    toast('success', 'Jobs deleted', `${count} job posting(s) removed.`);
   };
 
   return (
@@ -181,6 +222,31 @@ export const AdminManageJobs: React.FC = () => {
         </select>
       </div>
 
+      {selectedIds.length > 0 && (
+        <div className="cc-card px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5 bg-emeraldBrand-50/60 dark:bg-emeraldBrand/15 border-emeraldBrand-200 dark:border-emeraldBrand/40">
+          <span className="text-xs font-bold text-emeraldBrand-800 dark:text-[#86DAB8]">
+            {selectedIds.length} job{selectedIds.length === 1 ? '' : 's'} selected
+          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" onClick={() => handleBulkStatus('Active')} className="cc-btn-primary py-1 px-2.5 text-xs">
+              Activate
+            </button>
+            <button type="button" onClick={() => handleBulkStatus('Inactive')} className="cc-btn-secondary py-1 px-2.5 text-xs">
+              Deactivate
+            </button>
+            <button type="button" onClick={() => handleBulkStatus('Closed')} className="cc-btn-secondary py-1 px-2.5 text-xs">
+              Close
+            </button>
+            <button type="button" onClick={() => setBulkDeleteOpen(true)} className="cc-btn-danger py-1 px-2.5 text-xs">
+              Delete
+            </button>
+            <button type="button" onClick={() => setSelectedIds([])} className="text-xs font-semibold text-charcoal-500 hover:underline px-1">
+              Clear
+            </button>
+          </div>
+        </div>
+      )}
+
       {filtered.length === 0 ? (
         <EmptyState
           icon={<Briefcase className="w-5 h-5" />}
@@ -198,6 +264,14 @@ export const AdminManageJobs: React.FC = () => {
             <table className="w-full min-w-[920px]">
               <thead>
                 <tr>
+                  <th className="cc-table-th w-10">
+                    <input
+                      type="checkbox"
+                      checked={allVisibleSelected}
+                      onChange={toggleSelectAll}
+                      aria-label="Select all visible jobs"
+                    />
+                  </th>
                   <th className="cc-table-th">Job</th>
                   <th className="cc-table-th">Category / Type</th>
                   <th className="cc-table-th">Salary &amp; Location</th>
@@ -210,6 +284,14 @@ export const AdminManageJobs: React.FC = () => {
               <tbody>
                 {filtered.map((job) => (
                   <tr key={job.id} className="hover:bg-warm-50 dark:hover:bg-[#1D2420]">
+                    <td className="cc-table-td">
+                      <input
+                        type="checkbox"
+                        checked={selectedIds.includes(job.id)}
+                        onChange={() => toggleSelectOne(job.id)}
+                        aria-label={`Select ${job.title}`}
+                      />
+                    </td>
                     <td className="cc-table-td">
                       <p className="font-bold text-xs sm:text-sm">{job.title}</p>
                       <p className="text-[11px] text-charcoal-500">
@@ -467,6 +549,15 @@ export const AdminManageJobs: React.FC = () => {
         title="Delete Job Posting?"
         description={`Are you sure you want to permanently delete "${deleteTarget?.title}" (${deleteTarget?.id}) and its generated poster?`}
         confirmLabel="Delete Job"
+      />
+
+      <ConfirmDialog
+        open={bulkDeleteOpen}
+        onClose={() => setBulkDeleteOpen(false)}
+        onConfirm={handleBulkDelete}
+        title={`Delete ${selectedIds.length} Selected Jobs?`}
+        description="This permanently removes the selected job postings, their posters, and saved-job references."
+        confirmLabel="Delete Selected"
       />
     </div>
   );

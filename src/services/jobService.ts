@@ -412,6 +412,71 @@ export function deleteJob(adminUserId: string, jobId: string): void {
   });
 }
 
+export function bulkSetJobStatus(
+  adminUserId: string,
+  jobIds: string[],
+  status: JobStatus,
+): number {
+  const uniqueIds = new Set(jobIds);
+  if (uniqueIds.size === 0) return 0;
+
+  return mutateDatabase((db) => {
+    const admin = assertAdmin(db, adminUserId);
+    const now = new Date().toISOString();
+    let updated = 0;
+    for (const job of db.jobs) {
+      if (uniqueIds.has(job.id) && job.status !== status) {
+        const prev = job.status;
+        job.status = status;
+        job.updatedAt = now;
+        updated++;
+        recordAuditLog(db, {
+          actorId: admin.id,
+          actorName: admin.fullName,
+          action: 'job_status_changed',
+          targetType: 'job',
+          targetId: job.id,
+          summary: `Bulk changed "${job.title}" status from ${prev} to ${status}`,
+        });
+      }
+    }
+    return updated;
+  });
+}
+
+export function bulkDeleteJobs(adminUserId: string, jobIds: string[]): number {
+  const uniqueIds = new Set(jobIds);
+  if (uniqueIds.size === 0) return 0;
+
+  return mutateDatabase((db) => {
+    const admin = assertAdmin(db, adminUserId);
+    const targets = db.jobs.filter((j) => uniqueIds.has(j.id));
+    if (targets.length === 0) return 0;
+
+    db.jobs = db.jobs.filter((j) => !uniqueIds.has(j.id));
+    db.posters = db.posters.filter((p) => !uniqueIds.has(p.jobId));
+    for (const profile of db.profiles) {
+      profile.savedJobIds = profile.savedJobIds.filter((id) => !uniqueIds.has(id));
+      if (profile.savedCollections) {
+        for (const col of profile.savedCollections) {
+          col.jobIds = col.jobIds.filter((id) => !uniqueIds.has(id));
+        }
+      }
+    }
+    for (const target of targets) {
+      recordAuditLog(db, {
+        actorId: admin.id,
+        actorName: admin.fullName,
+        action: 'job_deleted',
+        targetType: 'job',
+        targetId: target.id,
+        summary: `Bulk deleted job "${target.title}" at ${target.companyName}`,
+      });
+    }
+    return targets.length;
+  });
+}
+
 export function toggleSaveJob(seekerUserId: string, jobId: string): boolean {
   return mutateDatabase((db) => {
     assertJobSeeker(db, seekerUserId);
