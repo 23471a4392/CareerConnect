@@ -1,0 +1,269 @@
+import { AdminRemark, Application, ApplicationStatus, ResumeFileMeta } from '../types';
+import { isDeadlinePassed } from '../utils/format';
+import { generateApplicationId, generateEntityId } from '../utils/id';
+import { assertAdmin, assertJobSeeker, ensureDatabase, mutateDatabase } from './dbService';
+import { appendNotification, notifyAdmins } from './notificationService';
+
+export interface SubmitApplicationInput {
+  jobId: string;
+  resume?: ResumeFileMeta;
+  coverLetter: string;
+  additionalMessage?: string;
+}
+
+export function getAllApplications(): Application[] {
+  const db = ensureDatabase();
+  return [...db.applications].sort((a, b) => b.appliedAt.localeCompare(a.appliedAt));
+}
+
+export function getApplicationsForCandidate(candidateId: string): Application[] {
+  const db = ensureDatabase();
+  return db.applications
+    .filter((a) => a.candidateId === candidateId)
+    .sort((a, b) => b.appliedAt.localeCompare(a.appliedAt));
+}
+
+export function getApplicationById(applicationId: string): Application | undefined {
+  const db = ensureDatabase();
+  return db.applications.find((a) => a.id === applicationId);
+}
+
+export function getRemarksForApplication(applicationId: string): AdminRemark[] {
+  const db = ensureDatabase();
+  return db.remarks
+    .filter((r) => r.applicationId === applicationId)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+export function hasCandidateApplied(candidateId: string, jobId: string): boolean {
+  const db = ensureDatabase();
+  return db.applications.some((a) => a.candidateId === candidateId && a.jobId === jobId);
+}
+
+export function submitApplication(
+  seekerUserId: string,
+  input: SubmitApplicationInput,
+): Application {
+  if (input.coverLetter.trim().length < 15) {
+    throw new Error('Please write a brief cover letter (at least 15 characters).');
+  }
+
+  return mutateDatabase((db) => {
+    const user = assertJobSeeker(db, seekerUserId);
+    const profile = db.profiles.find((p) => p.userId === seekerUserId);
+    if (!profile) throw new Error('Please complete your profile before applying.');
+
+    const job = db.jobs.find((j) => j.id === input.jobId);
+    if (!job) throw new Error('This job posting could not be found.');
+
+    if (job.status !== 'Active') {
+      throw new Error(`Applications are closed because this job is currently ${job.status}.`);
+    }
+    if (isDeadlinePassed(job.deadline)) {
+      job.status = 'Expired';
+      throw new Error('The application deadline for this job has passed.');
+    }
+
+    const duplicate = db.applications.some(
+      (a) => a.jobId === job.id && a.candidateId === seekerUserId,
+    );
+    if (duplicate) {
+      throw new Error('You have already submitted an application for this job.');
+    }
+
+    const chosenResume = input.resume || profile.resume;
+    if (!chosenResume) {
+      throw new Error('Please attach a PDF resume or upload one in My Profile first.');
+    }
+
+    const now = new Date().toISOString();
+    const existingIds = new Set(db.applications.map((a) => a.id));
+    const applicationId = generateApplicationId(existingIds);
+
+    const application: Application = {
+      id: applicationId,
+      jobId: job.id,
+      jobTitle: job.title,
+      companyName: job.companyName,
+      jobCategory: job.category,
+      candidateId: seekerUserId,
+      candidateName: profile.fullName || user.fullName,
+      candidateEmail: profile.email || user.email,
+      candidatePhone: profile.phone || user.phone,
+      candidateQualification: profile.qualification,
+      candidateLocation: profile.location,
+      candidateSkills: [...profile.skills],
+      resume: chosenResume,
+      coverLetter: input.coverLetter.trim(),
+      additionalMessage: input.additionalMessage?.trim() || '',
+      status: 'Pending',
+      statusHistory: [
+        {
+          status: 'Pending',
+          note: 'Application submitted via CareerConnect.',
+          updatedBy: profile.fullName || user.fullName,
+          updatedAt: now,
+        },
+      ],
+      appliedAt: now,
+      updatedAt: now,
+    };
+
+    db.applications.unshift(application);
+
+    // Workflow 1: Notify ALL active admins immediately
+    notifyAdmins(db, {
+      type: 'application_received',
+      title: 'New Application Received',
+      message: `${application.candidateName} applied for ${job.title} (${applicationId}).`,
+      relatedJobId: job.id,
+      relatedApplicationId: applicationId,
+      relatedCandidateId: seekerUserId,
+      candidateName: application.candidateName,
+      appliedJob: job.title,
+      actionUrl: `/admin/applications?id=${applicationId}`,
+    });
+
+    // Workflow 1: Confirmation notification strictly to this job seeker
+    if (profile.preferences.applicationUpdates) {
+      appendNotification(db, {
+        recipientId: seekerUserId,
+        recipientRole: 'job_seeker',
+        type: 'application_submitted',
+        title: 'Application Submitted',
+        message: `Your application for ${job.title} has been successfully submitted.`,
+        relatedJobId: job.id,
+        relatedApplicationId: applicationId,
+        candidateName: application.candidateName,
+        appliedJob: job.title,
+        actionUrl: `/seeker/applications?id=${applicationId}`,
+      });
+    }
+
+    return { ...application };
+  });
+}
+
+function buildStatusNotification(
+  status: ApplicationStatus,
+  jobTitle: string,
+): { title: string; message: string } {
+  switch (status) {
+    case 'Under Review':
+      return {
+        title: 'Application Under Review',
+        message: `Your application for ${jobTitle} is currently under review.`,
+      };
+    case 'Shortlisted':
+      return {
+        title: 'Application Shortlisted',
+        message: `Congratulations! Your application for ${jobTitle} has been shortlisted.`,
+      };
+    case 'Accepted':
+      return {
+        title: 'Application Accepted',
+        message: `Congratulations! Your application for ${jobTitle} has been accepted.`,
+      };
+    case 'Rejected':
+      return {
+        title: 'Application Update',
+        message: `Your application for ${jobTitle} has been rejected.`,
+      };
+    case 'Pending':
+    default:
+      return {
+        title: 'Application Status Updated',
+        message: `Your application for ${jobTitle} has been moved to Pending.`,
+      };
+  }
+}
+
+export function updateApplicationStatus(
+  adminUserId: string,
+  applicationId: string,
+  newStatus: ApplicationStatus,
+  remarkText?: string,
+): Application {
+  return mutateDatabase((db) => {
+    const admin = assertAdmin(db, adminUserId);
+    const app = db.applications.find((a) => a.id === applicationId);
+    if (!app) throw new Error('Application not found.');
+
+    const now = new Date().toISOString();
+    const cleanedRemark = (remarkText || '').trim();
+    const statusChanged = app.status !== newStatus;
+
+    app.status = newStatus;
+    app.updatedAt = now;
+
+    if (statusChanged || cleanedRemark) {
+      app.statusHistory.push({
+        status: newStatus,
+        note: cleanedRemark || `Status changed to ${newStatus}.`,
+        updatedBy: admin.fullName,
+        updatedAt: now,
+      });
+    }
+
+    if (cleanedRemark) {
+      db.remarks.unshift({
+        id: generateEntityId('RMK'),
+        applicationId: app.id,
+        authorId: admin.id,
+        authorName: admin.fullName,
+        text: cleanedRemark,
+        statusAtTime: newStatus,
+        createdAt: now,
+      });
+    }
+
+    // Automatically notify the respective job seeker whenever status changes
+    const seekerProfile = db.profiles.find((p) => p.userId === app.candidateId);
+    const wantsAlerts = seekerProfile ? seekerProfile.preferences.applicationUpdates : true;
+    if (statusChanged && wantsAlerts) {
+      const { title, message } = buildStatusNotification(newStatus, app.jobTitle);
+      appendNotification(db, {
+        recipientId: app.candidateId,
+        recipientRole: 'job_seeker',
+        type: 'status_updated',
+        title,
+        message: cleanedRemark ? `${message} Remark: ${cleanedRemark}` : message,
+        relatedJobId: app.jobId,
+        relatedApplicationId: app.id,
+        candidateName: app.candidateName,
+        appliedJob: app.jobTitle,
+        actionUrl: `/seeker/applications?id=${app.id}`,
+      });
+    }
+
+    return { ...app };
+  });
+}
+
+export function addAdminRemark(
+  adminUserId: string,
+  applicationId: string,
+  text: string,
+): AdminRemark {
+  const cleaned = text.trim();
+  if (!cleaned) throw new Error('Please enter a remark before saving.');
+
+  return mutateDatabase((db) => {
+    const admin = assertAdmin(db, adminUserId);
+    const app = db.applications.find((a) => a.id === applicationId);
+    if (!app) throw new Error('Application not found.');
+
+    const remark: AdminRemark = {
+      id: generateEntityId('RMK'),
+      applicationId: app.id,
+      authorId: admin.id,
+      authorName: admin.fullName,
+      text: cleaned,
+      statusAtTime: app.status,
+      createdAt: new Date().toISOString(),
+    };
+    db.remarks.unshift(remark);
+    app.updatedAt = remark.createdAt;
+    return remark;
+  });
+}
