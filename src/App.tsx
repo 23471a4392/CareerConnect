@@ -74,6 +74,9 @@ const AdminAnalytics = lazy(() =>
 const AdminAuditLogs = lazy(() =>
   import('./pages/admin/AdminAuditLogs').then((m) => ({ default: m.AdminAuditLogs })),
 );
+const AdminTaxonomy = lazy(() =>
+  import('./pages/admin/AdminTaxonomy').then((m) => ({ default: m.AdminTaxonomy })),
+);
 const AdminSettings = lazy(() =>
   import('./pages/admin/AdminSettings').then((m) => ({ default: m.AdminSettings })),
 );
@@ -177,6 +180,7 @@ const AppRoutes: React.FC = () => {
             />
             <Route path="messages" element={<MessagesView />} />
             <Route path="analytics" element={<AdminAnalytics />} />
+            <Route path="taxonomy" element={<AdminTaxonomy />} />
             <Route path="audit-logs" element={<AdminAuditLogs />} />
             <Route path="settings" element={<AdminSettings />} />
           </Route>
