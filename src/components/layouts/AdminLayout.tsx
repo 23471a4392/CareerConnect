@@ -120,6 +120,9 @@ export const AdminLayout: React.FC = () => {
 
   return (
     <div className="min-h-screen flex bg-[#F3F2EC] dark:bg-[#111513] text-charcoal dark:text-[#F4F2EC]">
+      <a href="#main-content" className="skip-link">
+        Skip to main content
+      </a>
       <aside className="hidden lg:block shrink-0 sticky top-0 h-screen">{SidebarContent}</aside>
 
       {sidebarOpen && (
@@ -175,7 +178,7 @@ export const AdminLayout: React.FC = () => {
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 max-w-[1440px] w-full mx-auto min-w-0">
+        <main id="main-content" tabIndex={-1} className="flex-1 p-4 sm:p-6 max-w-[1440px] w-full mx-auto min-w-0 focus:outline-none">
           <Outlet />
         </main>
       </div>
