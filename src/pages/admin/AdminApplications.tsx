@@ -23,7 +23,10 @@ import {
   triggerResumeDownload,
 } from '../../components/shared/ResumePreviewModal';
 import { ApplicationStatusBadge } from '../../components/shared/StatusBadge';
+import { Pagination } from '../../components/shared/Pagination';
 import { Avatar, EmptyState, Modal, PageHeader } from '../../components/ui';
+
+const APP_PAGE_SIZE = 8;
 
 export const AdminApplications: React.FC = () => {
   const { currentUser, applications, jobs, db, toast } = useApp();
@@ -40,6 +43,8 @@ export const AdminApplications: React.FC = () => {
   const [statusDraft, setStatusDraft] = useState<ApplicationStatus>('Pending');
   const [remarkDraft, setRemarkDraft] = useState('');
   const [resumePreviewApp, setResumePreviewApp] = useState<Application | null>(null);
+  const [checkedIds, setCheckedIds] = useState<string[]>([]);
+  const [page, setPage] = useState(1);
 
   const selectedApp = useMemo(
     () => applications.find((a) => a.id === selectedAppId) || null,
@@ -76,6 +81,31 @@ export const AdminApplications: React.FC = () => {
       return true;
     });
   }, [applications, search, statusFilter, categoryFilter, jobFilter]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [search, statusFilter, categoryFilter, jobFilter]);
+
+  const paged = useMemo(() => {
+    const start = (page - 1) * APP_PAGE_SIZE;
+    return filtered.slice(start, start + APP_PAGE_SIZE);
+  }, [filtered, page]);
+
+  const allPageChecked = paged.length > 0 && paged.every((a) => checkedIds.includes(a.id));
+
+  const handleBulkStatus = (nextStatus: ApplicationStatus) => {
+    if (!currentUser || checkedIds.length === 0) return;
+    let updated = 0;
+    for (const id of checkedIds) {
+      const app = applications.find((a) => a.id === id);
+      if (app && app.status !== nextStatus) {
+        updateApplicationStatus(currentUser.id, id, nextStatus);
+        updated++;
+      }
+    }
+    setCheckedIds([]);
+    toast('success', 'Bulk review complete', `${updated} application(s) moved to ${nextStatus}.`);
+  };
 
   const applyStatusUpdate = (app: Application, newStatus: ApplicationStatus, note?: string) => {
     if (!currentUser) return;
@@ -171,6 +201,28 @@ export const AdminApplications: React.FC = () => {
         </select>
       </div>
 
+      {checkedIds.length > 0 && (
+        <div className="cc-card px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 bg-emeraldBrand-50/60 dark:bg-emeraldBrand/15 border-emeraldBrand-200 dark:border-emeraldBrand/40">
+          <span className="text-xs font-bold text-emeraldBrand-800 dark:text-[#86DAB8]">
+            {checkedIds.length} selected
+          </span>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => handleBulkStatus('Under Review')} className="cc-btn-secondary py-1 px-2.5 text-xs">
+              Mark Under Review
+            </button>
+            <button type="button" onClick={() => handleBulkStatus('Shortlisted')} className="cc-btn-primary py-1 px-2.5 text-xs">
+              Shortlist
+            </button>
+            <button type="button" onClick={() => handleBulkStatus('Rejected')} className="cc-btn-danger py-1 px-2.5 text-xs">
+              Reject
+            </button>
+            <button type="button" onClick={() => setCheckedIds([])} className="text-xs font-semibold text-charcoal-500 hover:underline px-1">
+              Clear
+            </button>
+          </div>
+        </div>
+      )}
+
       {filtered.length === 0 ? (
         <EmptyState
           icon={<FileText className="w-5 h-5" />}
@@ -183,6 +235,16 @@ export const AdminApplications: React.FC = () => {
             <table className="w-full min-w-[1060px]">
               <thead>
                 <tr>
+                  <th className="cc-table-th w-10">
+                    <input
+                      type="checkbox"
+                      checked={allPageChecked}
+                      onChange={() =>
+                        setCheckedIds(allPageChecked ? [] : paged.map((a) => a.id))
+                      }
+                      aria-label="Select all applications on this page"
+                    />
+                  </th>
                   <th className="cc-table-th">App ID</th>
                   <th className="cc-table-th">Candidate</th>
                   <th className="cc-table-th">Contact</th>
@@ -195,8 +257,22 @@ export const AdminApplications: React.FC = () => {
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((app) => (
+                {paged.map((app) => (
                   <tr key={app.id} className="hover:bg-warm-50 dark:hover:bg-[#1D2420]">
+                    <td className="cc-table-td">
+                      <input
+                        type="checkbox"
+                        checked={checkedIds.includes(app.id)}
+                        onChange={() =>
+                          setCheckedIds((prev) =>
+                            prev.includes(app.id)
+                              ? prev.filter((id) => id !== app.id)
+                              : [...prev, app.id],
+                          )
+                        }
+                        aria-label={`Select application ${app.id}`}
+                      />
+                    </td>
                     <td className="cc-table-td font-mono text-xs whitespace-nowrap">{app.id}</td>
                     <td className="cc-table-td">
                       <p className="font-bold text-xs sm:text-sm">{app.candidateName}</p>
@@ -274,6 +350,14 @@ export const AdminApplications: React.FC = () => {
                 ))}
               </tbody>
             </table>
+          </div>
+          <div className="px-4 pb-3 border-t border-[#EFEBE2] dark:border-[#242D28]">
+            <Pagination
+              page={page}
+              pageSize={APP_PAGE_SIZE}
+              totalItems={filtered.length}
+              onPageChange={setPage}
+            />
           </div>
         </div>
       )}
