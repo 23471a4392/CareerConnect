@@ -17,7 +17,10 @@ export const SeekerSavedJobs: React.FC = () => {
   const [newCollectionName, setNewCollectionName] = useState('');
   const [deleteColTarget, setDeleteColTarget] = useState<{ id: string; name: string } | null>(null);
 
-  const collections = currentProfile?.savedCollections || [];
+  const collections = useMemo(
+    () => currentProfile?.savedCollections || [],
+    [currentProfile?.savedCollections],
+  );
 
   const savedJobs = useMemo(() => {
     if (!currentProfile) return [];
