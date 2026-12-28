@@ -11,7 +11,9 @@ import {
   Image as ImageIcon,
   IndianRupee,
   MapPin,
+  Printer,
   Send,
+  Share2,
   Upload,
   Users,
   Briefcase,
@@ -27,6 +29,7 @@ import { ResumeFileMeta } from '../../types';
 import { daysUntil, formatDate, formatFileSize, isDeadlinePassed } from '../../utils/format';
 import { generateEntityId } from '../../utils/id';
 import { matchJobToProfile } from '../../utils/match';
+import { getScannableApplyUrlStatus } from '../../utils/validation';
 import { EmptyState, Modal } from '../ui';
 import { PosterCanvasModal } from './PosterCanvasModal';
 import { ApplicationStatusBadge, JobStatusBadge, JobTypeBadge } from './StatusBadge';
@@ -105,6 +108,35 @@ export const JobDetailView: React.FC<{ backTo: string }> = ({ backTo }) => {
     toast('success', saved ? 'Job saved' : 'Removed from saved jobs');
   };
 
+  const handleCopyShareSummary = async () => {
+    const candidateUrl = job.applicationUrl || (typeof window !== 'undefined' ? window.location.href : '');
+    const urlCheck = getScannableApplyUrlStatus(candidateUrl);
+    const lines = [
+      `${job.title} — ${job.companyName}`,
+      `Job ID: ${job.id} | ${job.category} | ${job.jobType} (${job.workMode})`,
+      `Location: ${job.location} | Salary: ${job.salary}`,
+      `Deadline: ${formatDate(job.deadline)} | Openings: ${job.openings}`,
+      `Skills: ${job.requiredSkills.join(', ')}`,
+    ];
+    if (urlCheck.scannable && urlCheck.normalizedUrl) {
+      lines.push(`Apply: ${urlCheck.normalizedUrl}`);
+    }
+    const summary = lines.join('\n');
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
+      await navigator.clipboard.writeText(summary);
+      toast(
+        'success',
+        'Job summary copied',
+        urlCheck.scannable
+          ? 'Summary and verified apply link copied to clipboard.'
+          : 'Summary copied without a dead localhost/placeholder link.',
+      );
+    } catch {
+      toast('error', 'Clipboard unavailable', 'Please copy the job details manually.');
+    }
+  };
+
   const handleCustomResumeUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -171,7 +203,7 @@ export const JobDetailView: React.FC<{ backTo: string }> = ({ backTo }) => {
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between gap-3 flex-wrap">
+      <div className="print-hidden flex items-center justify-between gap-3 flex-wrap">
         <Link
           to={backTo}
           className="inline-flex items-center gap-1.5 text-xs font-bold text-charcoal-600 dark:text-[#B5BFB9] hover:text-emeraldBrand"
@@ -179,7 +211,15 @@ export const JobDetailView: React.FC<{ backTo: string }> = ({ backTo }) => {
           <ArrowLeft className="w-4 h-4" />
           Back to Listings
         </Link>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          <button type="button" onClick={handleCopyShareSummary} className="cc-btn-secondary py-1.5 text-xs">
+            <Share2 className="w-3.5 h-3.5" />
+            Copy Summary
+          </button>
+          <button type="button" onClick={() => window.print()} className="cc-btn-secondary py-1.5 text-xs">
+            <Printer className="w-3.5 h-3.5" />
+            Print Sheet
+          </button>
           <button type="button" onClick={() => setPosterOpen(true)} className="cc-btn-secondary py-1.5 text-xs">
             <ImageIcon className="w-3.5 h-3.5" />
             View Job Poster
@@ -231,7 +271,7 @@ export const JobDetailView: React.FC<{ backTo: string }> = ({ backTo }) => {
             </div>
           </div>
 
-          <div className="flex flex-col sm:items-end gap-2 shrink-0">
+          <div className="print-hidden flex flex-col sm:items-end gap-2 shrink-0">
             {existingApp ? (
               <div className="flex flex-col sm:items-end gap-1.5">
                 <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-emeraldBrand-50 dark:bg-emeraldBrand/20 border border-emeraldBrand-200 dark:border-emeraldBrand/40">
