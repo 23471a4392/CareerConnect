@@ -16,6 +16,7 @@ import {
   validatePasswordStrength,
 } from '../utils/validation';
 import { ensureDatabase, mutateDatabase, stripUserSecrets } from './dbService';
+import { recordAuditLog } from './auditService';
 import { appendNotification, notifyAdmins } from './notificationService';
 
 export interface RegisterJobSeekerInput {
@@ -238,5 +239,13 @@ export function toggleUserActiveStatus(
     }
     target.isActive = isActive;
     target.updatedAt = new Date().toISOString();
+    recordAuditLog(db, {
+      actorId: admin.id,
+      actorName: admin.fullName,
+      action: 'user_status_changed',
+      targetType: 'user',
+      targetId: target.id,
+      summary: `${isActive ? 'Activated' : 'Deactivated'} candidate account ${target.fullName}`,
+    });
   });
 }
