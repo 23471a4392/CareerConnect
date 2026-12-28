@@ -13,7 +13,6 @@ import { APPLICATION_STATUSES, JOB_CATEGORIES } from '../../constants';
 import { useApp } from '../../context/AppContext';
 import {
   addAdminRemark,
-  getRemarksForApplication,
   updateApplicationStatus,
 } from '../../services/applicationService';
 import { buildApplicationsCsv } from '../../services/analyticsService';
@@ -63,7 +62,12 @@ export const AdminApplications: React.FC = () => {
   );
 
   const selectedRemarks = useMemo(
-    () => (selectedApp ? getRemarksForApplication(selectedApp.id) : []),
+    () =>
+      selectedApp
+        ? db.remarks
+            .filter((r) => r.applicationId === selectedApp.id)
+            .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+        : [],
     [selectedApp, db.remarks],
   );
 
@@ -81,14 +85,13 @@ export const AdminApplications: React.FC = () => {
     });
   }, [applications, search, statusFilter, categoryFilter, jobFilter]);
 
-  useEffect(() => {
-    setPage(1);
-  }, [search, statusFilter, categoryFilter, jobFilter]);
+  const totalPages = Math.max(1, Math.ceil(filtered.length / APP_PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
 
   const paged = useMemo(() => {
-    const start = (page - 1) * APP_PAGE_SIZE;
+    const start = (safePage - 1) * APP_PAGE_SIZE;
     return filtered.slice(start, start + APP_PAGE_SIZE);
-  }, [filtered, page]);
+  }, [filtered, safePage]);
 
   const allPageChecked = paged.length > 0 && paged.every((a) => checkedIds.includes(a.id));
 
@@ -371,7 +374,7 @@ export const AdminApplications: React.FC = () => {
           </div>
           <div className="px-4 pb-3 border-t border-[#EFEBE2] dark:border-[#242D28]">
             <Pagination
-              page={page}
+              page={safePage}
               pageSize={APP_PAGE_SIZE}
               totalItems={filtered.length}
               onPageChange={setPage}
