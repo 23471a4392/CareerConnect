@@ -3,10 +3,7 @@ import { CheckCircle2, Download, Eye, FileCheck2, Undo2, XCircle } from 'lucide-
 import { Link, useSearchParams } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import { buildApplicationsCsv } from '../../services/analyticsService';
-import {
-  getRemarksForApplication,
-  withdrawApplication,
-} from '../../services/applicationService';
+import { withdrawApplication } from '../../services/applicationService';
 import { Application, ApplicationStatus } from '../../types';
 import { downloadTextFile, formatDate, formatDateTime, todayDateString } from '../../utils/format';
 import { ApplicationStatusBadge } from '../../components/shared/StatusBadge';
@@ -115,7 +112,12 @@ export const SeekerApplications: React.FC = () => {
   }, [db.remarks]);
 
   const selectedRemarks = useMemo(
-    () => (selected ? getRemarksForApplication(selected.id) : []),
+    () =>
+      selected
+        ? db.remarks
+            .filter((r) => r.applicationId === selected.id)
+            .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+        : [],
     [selected, db.remarks],
   );
 
