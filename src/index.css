@@ -1,0 +1,106 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --cc-bg: #F7F5F0;
+  --cc-surface: #FFFFFF;
+  --cc-surface-muted: #F0EDE5;
+  --cc-border: #E4DFD4;
+  --cc-text: #1C221F;
+  --cc-text-muted: #5A6660;
+  --cc-emerald: #1B6B4F;
+  --cc-emerald-hover: #15553F;
+  --cc-terracotta: #C76535;
+}
+
+.dark {
+  --cc-bg: #111513;
+  --cc-surface: #181E1B;
+  --cc-surface-muted: #202723;
+  --cc-border: #2C3530;
+  --cc-text: #F4F2EC;
+  --cc-text-muted: #9AA59F;
+  --cc-emerald: #38A17A;
+  --cc-emerald-hover: #2E8B68;
+  --cc-terracotta: #DF7D4D;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+
+  body {
+    background-color: var(--cc-bg);
+    color: var(--cc-text);
+    overflow-x: hidden;
+  }
+
+  *:focus-visible {
+    outline: 2px solid var(--cc-emerald);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .cc-card {
+    @apply bg-white dark:bg-[#181E1B] border border-[#E4DFD4] dark:border-[#2C3530] rounded-lg shadow-card;
+  }
+
+  .cc-input {
+    @apply w-full rounded-lg border border-[#D8D2C6] dark:border-[#34403A] bg-white dark:bg-[#141916] px-3 py-2 text-sm text-charcoal dark:text-[#F4F2EC] placeholder:text-charcoal-400 dark:placeholder:text-[#6E7A73] transition-colors focus:border-emeraldBrand focus:outline-none focus:ring-2 focus:ring-emeraldBrand/15 disabled:opacity-60 disabled:cursor-not-allowed;
+  }
+
+  .cc-label {
+    @apply block text-xs font-semibold uppercase tracking-wide text-charcoal-600 dark:text-[#B5BFB9] mb-1.5;
+  }
+
+  .cc-btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-emeraldBrand hover:bg-emeraldBrand-600 text-white px-4 py-2 text-sm font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  .cc-btn-dark {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-charcoal hover:bg-charcoal-700 dark:bg-[#F4F2EC] dark:text-charcoal dark:hover:bg-warm-200 text-white px-4 py-2 text-sm font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  .cc-btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-[#D8D2C6] dark:border-[#34403A] bg-white dark:bg-[#181E1B] hover:bg-warm-200/70 dark:hover:bg-[#232B27] text-charcoal dark:text-[#F4F2EC] px-4 py-2 text-sm font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  .cc-btn-accent {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-terracotta hover:bg-terracotta-600 text-white px-4 py-2 text-sm font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  .cc-btn-danger {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-[#A5352E] hover:bg-[#8B2B25] text-white px-4 py-2 text-sm font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  .cc-table-th {
+    @apply px-4 py-2.5 text-left text-[11px] font-bold uppercase tracking-wider text-charcoal-500 dark:text-[#98A49D] bg-warm-100/80 dark:bg-[#141916] border-b border-[#E4DFD4] dark:border-[#2C3530] whitespace-nowrap;
+  }
+
+  .cc-table-td {
+    @apply px-4 py-3 text-sm text-charcoal dark:text-[#EAE7DF] border-b border-[#EFEBE2] dark:border-[#242D28] align-middle;
+  }
+}
+
+/* Refined scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #CBD1CD;
+  border-radius: 9999px;
+}
+.dark ::-webkit-scrollbar-thumb {
+  background: #333E38;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #9AA59F;
+}
