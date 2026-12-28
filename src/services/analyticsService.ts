@@ -47,12 +47,19 @@ function inDateRange(iso: string, startDate?: string, endDate?: string): boolean
   return true;
 }
 
+export interface AnalyticsFilterResultStage {
+  stage: string;
+  count: number;
+  conversionPct: number;
+}
+
 export interface AnalyticsReport {
   totalJobsPosted: number;
   totalApplicationsReceived: number;
   acceptedCount: number;
   rejectedCount: number;
   conversionRate: number;
+  recruitmentFunnel: AnalyticsFilterResultStage[];
   applicationsByCategory: { name: string; count: number }[];
   applicationsByJobType: { name: string; count: number }[];
   statusDistribution: { name: string; value: number; fill: string }[];
@@ -178,12 +185,46 @@ export function computeAnalytics(filter: AnalyticsFilter = {}): AnalyticsReport 
   const conversionRate =
     applications.length > 0 ? Math.round((acceptedCount / applications.length) * 100) : 0;
 
+  // Recruitment funnel stages based on cumulative stage progression
+  const appIdSet = new Set(applications.map((a) => a.id));
+  const reachedStatus = (targets: string[]) =>
+    applications.filter(
+      (a) =>
+        targets.includes(a.status) ||
+        a.statusHistory.some((h) => targets.includes(h.status)),
+    ).length;
+
+  const totalApplied = applications.length;
+  const reviewed = reachedStatus(['Under Review', 'Shortlisted', 'Accepted']);
+  const shortlisted = reachedStatus(['Shortlisted', 'Accepted']);
+  const interviewed = new Set(
+    (db.interviews || [])
+      .filter((i) => appIdSet.has(i.applicationId))
+      .map((i) => i.applicationId),
+  ).size;
+  const offered = new Set(
+    (db.offers || [])
+      .filter((o) => appIdSet.has(o.applicationId) && o.status !== 'Draft')
+      .map((o) => o.applicationId),
+  ).size;
+  const pct = (n: number) => (totalApplied > 0 ? Math.round((n / totalApplied) * 100) : 0);
+
+  const recruitmentFunnel: AnalyticsFilterResultStage[] = [
+    { stage: 'Applied', count: totalApplied, conversionPct: totalApplied > 0 ? 100 : 0 },
+    { stage: 'Reviewed', count: reviewed, conversionPct: pct(reviewed) },
+    { stage: 'Shortlisted', count: shortlisted, conversionPct: pct(shortlisted) },
+    { stage: 'Interviewed', count: interviewed, conversionPct: pct(interviewed) },
+    { stage: 'Offered', count: offered, conversionPct: pct(offered) },
+    { stage: 'Accepted', count: acceptedCount, conversionPct: pct(acceptedCount) },
+  ];
+
   return {
     totalJobsPosted: jobs.length,
     totalApplicationsReceived: applications.length,
     acceptedCount,
     rejectedCount,
     conversionRate,
+    recruitmentFunnel,
     applicationsByCategory,
     applicationsByJobType,
     statusDistribution,

@@ -40,6 +40,21 @@ describe('analytics service', () => {
     const empty = computeAnalytics({ startDate: '2099-01-01', endDate: '2099-12-31' });
     expect(empty.totalApplicationsReceived).toBe(0);
     expect(empty.conversionRate).toBe(0);
+    expect(empty.recruitmentFunnel.every((s) => s.count === 0)).toBe(true);
+
+    const full = computeAnalytics();
+    expect(full.recruitmentFunnel.map((s) => s.stage)).toEqual([
+      'Applied',
+      'Reviewed',
+      'Shortlisted',
+      'Interviewed',
+      'Offered',
+      'Accepted',
+    ]);
+    expect(full.recruitmentFunnel[0].conversionPct).toBe(100);
+    expect(full.recruitmentFunnel[0].count).toBeGreaterThanOrEqual(
+      full.recruitmentFunnel[1].count,
+    );
   });
 
   it('builds well-formed CSV export rows for applications, jobs, and candidates', () => {

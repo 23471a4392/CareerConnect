@@ -245,6 +245,38 @@ export const AdminAnalytics: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* Recruitment Funnel Breakdown */}
+      <div className="cc-card p-5 space-y-4">
+        <div>
+          <h2 className="text-sm font-extrabold">Recruitment Funnel &amp; Conversion Rates</h2>
+          <p className="text-xs text-charcoal-500 mt-0.5">
+            Cumulative share of filtered applications reaching each hiring stage.
+          </p>
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+          {report.recruitmentFunnel.map((stage) => (
+            <div
+              key={stage.stage}
+              className="rounded-lg bg-warm-100 dark:bg-[#141916] border border-[#E4DFD4] dark:border-[#2C3530] p-3"
+            >
+              <p className="text-[11px] font-bold uppercase tracking-wider text-charcoal-500">
+                {stage.stage}
+              </p>
+              <p className="text-2xl font-extrabold tabular-nums mt-1">{stage.count}</p>
+              <div className="w-full h-1.5 rounded-full bg-warm-300/70 dark:bg-[#2A332E] mt-2 overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-emeraldBrand"
+                  style={{ width: `${stage.conversionPct}%` }}
+                />
+              </div>
+              <p className="text-[11px] font-semibold text-emeraldBrand mt-1">
+                {stage.conversionPct}% of applied
+              </p>
+            </div>
+          ))}
+        </div>
+      </div>
     </div>
   );
 };
