@@ -1,9 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import { ArrowRight, Briefcase, Building2, MapPin, Search } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { JOB_CATEGORIES } from '../../constants';
+import { JOB_CATEGORIES, WORK_MODES } from '../../constants';
 import { useApp } from '../../context/AppContext';
-import { JobCategory } from '../../types';
+import { JobCategory, WorkMode } from '../../types';
 import { getInitials } from '../../utils/format';
 import { EmptyState, PageHeader } from '../../components/ui';
 
@@ -15,6 +15,7 @@ interface CompanySummary {
   categories: string[];
   locations: string[];
   workModes: string[];
+  bestSalaryVal: number;
   topSalary: string;
 }
 
@@ -22,6 +23,9 @@ export const CompaniesPage: React.FC = () => {
   const { jobs } = useApp();
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState<JobCategory | 'All'>('All');
+  const [workMode, setWorkMode] = useState<WorkMode | 'All'>('All');
+  const [sortBy, setSortBy] = useState<'active' | 'openings' | 'salary' | 'name'>('active');
+  const [activeOnly, setActiveOnly] = useState(false);
 
   const companies = useMemo<CompanySummary[]>(() => {
     const map = new Map<
@@ -78,6 +82,7 @@ export const CompaniesPage: React.FC = () => {
         categories: Array.from(c.categories),
         locations: Array.from(c.locations),
         workModes: Array.from(c.workModes),
+        bestSalaryVal: c.bestSalaryVal,
         topSalary: c.topSalary,
       }))
       .sort((a, b) => b.activeJobs - a.activeJobs || a.name.localeCompare(b.name));
@@ -85,15 +90,29 @@ export const CompaniesPage: React.FC = () => {
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return companies.filter((c) => {
+    const list = companies.filter((c) => {
+      if (activeOnly && c.activeJobs === 0) return false;
       if (category !== 'All' && !c.categories.includes(category)) return false;
+      if (workMode !== 'All' && !c.workModes.includes(workMode)) return false;
       if (q) {
         const hay = `${c.name} ${c.categories.join(' ')} ${c.locations.join(' ')}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [companies, search, category]);
+
+    switch (sortBy) {
+      case 'openings':
+        return list.sort((a, b) => b.totalOpenings - a.totalOpenings || a.name.localeCompare(b.name));
+      case 'salary':
+        return list.sort((a, b) => b.bestSalaryVal - a.bestSalaryVal || a.name.localeCompare(b.name));
+      case 'name':
+        return list.sort((a, b) => a.name.localeCompare(b.name));
+      case 'active':
+      default:
+        return list.sort((a, b) => b.activeJobs - a.activeJobs || a.name.localeCompare(b.name));
+    }
+  }, [companies, search, category, workMode, sortBy, activeOnly]);
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-5">
@@ -102,29 +121,63 @@ export const CompaniesPage: React.FC = () => {
         subtitle={`Explore ${filtered.length} hiring employer${filtered.length === 1 ? '' : 's'} aggregated dynamically from CareerConnect job postings.`}
       />
 
-      <div className="cc-card p-3.5 grid grid-cols-1 sm:grid-cols-12 gap-3">
-        <div className="sm:col-span-7 relative">
-          <Search className="w-4 h-4 text-charcoal-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            className="cc-input pl-9"
-            placeholder="Search company, location, or domain..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
+      <div className="cc-card p-3.5 space-y-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3">
+          <div className="lg:col-span-5 relative">
+            <Search className="w-4 h-4 text-charcoal-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              className="cc-input pl-9"
+              placeholder="Search company, location, or domain..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+          <select
+            className="cc-input lg:col-span-3"
+            value={category}
+            onChange={(e) => setCategory(e.target.value as JobCategory | 'All')}
+            aria-label="Filter companies by category"
+          >
+            <option value="All">All Domains</option>
+            {JOB_CATEGORIES.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+          <select
+            className="cc-input lg:col-span-2"
+            value={workMode}
+            onChange={(e) => setWorkMode(e.target.value as WorkMode | 'All')}
+            aria-label="Filter companies by work mode"
+          >
+            <option value="All">Any Mode</option>
+            {WORK_MODES.map((m) => (
+              <option key={m} value={m}>
+                {m}
+              </option>
+            ))}
+          </select>
+          <select
+            className="cc-input lg:col-span-2"
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as 'active' | 'openings' | 'salary' | 'name')}
+            aria-label="Sort companies"
+          >
+            <option value="active">Sort: Most Active</option>
+            <option value="openings">Sort: Openings</option>
+            <option value="salary">Sort: Top Salary</option>
+            <option value="name">Sort: Name (A–Z)</option>
+          </select>
         </div>
-        <select
-          className="cc-input sm:col-span-5"
-          value={category}
-          onChange={(e) => setCategory(e.target.value as JobCategory | 'All')}
-          aria-label="Filter companies by category"
-        >
-          <option value="All">All Domains</option>
-          {JOB_CATEGORIES.map((c) => (
-            <option key={c} value={c}>
-              {c}
-            </option>
-          ))}
-        </select>
+        <label className="inline-flex items-center gap-2 text-xs font-semibold text-charcoal-600 dark:text-[#B5BFB9] cursor-pointer">
+          <input
+            type="checkbox"
+            checked={activeOnly}
+            onChange={(e) => setActiveOnly(e.target.checked)}
+          />
+          Show companies with active openings only
+        </label>
       </div>
 
       {filtered.length === 0 ? (
