@@ -1,0 +1,27 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+dist-ssr/
+
+# Local env and secrets
+.env
+.env.local
+.env.*.local
+*.key
+*.pem
+
+# Logs & caches
+*.log
+npm-debug.log*
+.cache/
+.vite/
+coverage/
+*.tsbuildinfo
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
