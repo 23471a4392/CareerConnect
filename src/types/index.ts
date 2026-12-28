@@ -137,6 +137,8 @@ export interface Job {
   applicationUrl: string;
   additionalInstructions: string;
   status: JobStatus;
+  approvalStatus?: 'Pending Review' | 'Approved' | 'Changes Requested';
+  approvalNote?: string;
   createdBy: string;
   createdAt: string;
   updatedAt: string;
