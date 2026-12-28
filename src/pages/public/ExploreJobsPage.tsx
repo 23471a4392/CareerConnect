@@ -1,12 +1,21 @@
-import React, { useMemo, useState } from 'react';
-import { Briefcase, RotateCcw, Search } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Briefcase, Clock, RotateCcw, Search, X } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { EXPERIENCE_LEVELS, JOB_CATEGORIES, JOB_TYPES, WORK_MODES } from '../../constants';
 import { useApp } from '../../context/AppContext';
 import { filterJobs, toggleSaveJob } from '../../services/jobService';
 import { ExperienceLevel, JobCategory, JobType, WorkMode } from '../../types';
+import {
+  addSearchHistory,
+  clearSearchHistory,
+  getSearchHistory,
+} from '../../utils/searchHistory';
 import { JobCard } from '../../components/shared/JobCard';
+import { Pagination } from '../../components/shared/Pagination';
 import { EmptyState, PageHeader } from '../../components/ui';
+
+const PAGE_SIZE = 6;
+const POPULAR_KEYWORDS = ['React', 'Python', 'SQL', 'Remote', 'Internship'];
 
 export const ExploreJobsPage: React.FC<{ seekerMode?: boolean }> = ({ seekerMode = false }) => {
   const { jobs, currentUser, currentProfile, applications, toast } = useApp();
@@ -22,6 +31,8 @@ export const ExploreJobsPage: React.FC<{ seekerMode?: boolean }> = ({ seekerMode
   const [location, setLocation] = useState('');
   const [minSalaryLpa, setMinSalaryLpa] = useState<number>(0);
   const [sortBy, setSortBy] = useState<'latest' | 'deadline' | 'salary_desc' | 'title'>('latest');
+  const [page, setPage] = useState(1);
+  const [history, setHistory] = useState<string[]>(() => getSearchHistory());
 
   const activeJobs = useMemo(() => jobs.filter((j) => j.status === 'Active'), [jobs]);
 
@@ -40,12 +51,28 @@ export const ExploreJobsPage: React.FC<{ seekerMode?: boolean }> = ({ seekerMode
     [activeJobs, search, category, jobType, workMode, experience, location, minSalaryLpa, sortBy],
   );
 
+  useEffect(() => {
+    setPage(1);
+  }, [search, category, jobType, workMode, experience, location, minSalaryLpa, sortBy]);
+
+  const pagedJobs = useMemo(() => {
+    const start = (page - 1) * PAGE_SIZE;
+    return filtered.slice(start, start + PAGE_SIZE);
+  }, [filtered, page]);
+
   const appliedJobIds = useMemo(() => {
     if (!currentUser) return new Set<string>();
     return new Set(
       applications.filter((a) => a.candidateId === currentUser.id).map((a) => a.jobId),
     );
   }, [applications, currentUser]);
+
+  const commitSearch = (value: string) => {
+    setSearch(value);
+    if (value.trim().length >= 2) {
+      setHistory(addSearchHistory(value));
+    }
+  };
 
   const handleReset = () => {
     setSearch('');
@@ -56,6 +83,7 @@ export const ExploreJobsPage: React.FC<{ seekerMode?: boolean }> = ({ seekerMode
     setLocation('');
     setMinSalaryLpa(0);
     setSortBy('latest');
+    setPage(1);
     setSearchParams({});
   };
 
@@ -81,6 +109,12 @@ export const ExploreJobsPage: React.FC<{ seekerMode?: boolean }> = ({ seekerMode
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') commitSearch(search);
+              }}
+              onBlur={() => {
+                if (search.trim().length >= 2) setHistory(addSearchHistory(search));
+              }}
               placeholder="Search title, company, skill (e.g. React, SQL, Analyst)..."
               className="cc-input pl-9"
             />
@@ -180,6 +214,51 @@ export const ExploreJobsPage: React.FC<{ seekerMode?: boolean }> = ({ seekerMode
             ))}
           </select>
         </div>
+
+        {/* Suggestions & Recent Search History */}
+        <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px]">
+          <span className="font-bold uppercase tracking-wider text-charcoal-400">Popular:</span>
+          {POPULAR_KEYWORDS.map((kw) => (
+            <button
+              key={kw}
+              type="button"
+              onClick={() => commitSearch(kw)}
+              className="px-2 py-0.5 rounded bg-warm-100 dark:bg-[#141916] border border-[#E4DFD4] dark:border-[#2C3530] hover:border-emeraldBrand font-semibold"
+            >
+              {kw}
+            </button>
+          ))}
+          {history.length > 0 && (
+            <>
+              <span className="ml-2 inline-flex items-center gap-1 font-bold uppercase tracking-wider text-charcoal-400">
+                <Clock className="w-3 h-3" />
+                Recent:
+              </span>
+              {history.map((kw) => (
+                <button
+                  key={kw}
+                  type="button"
+                  onClick={() => commitSearch(kw)}
+                  className="px-2 py-0.5 rounded bg-emeraldBrand-50 dark:bg-emeraldBrand/15 text-emeraldBrand-700 dark:text-[#7FD5B3] font-semibold"
+                >
+                  {kw}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => {
+                  clearSearchHistory();
+                  setHistory([]);
+                }}
+                className="inline-flex items-center gap-0.5 text-charcoal-400 hover:text-[#A5352E] ml-1"
+                aria-label="Clear search history"
+              >
+                <X className="w-3 h-3" />
+                Clear
+              </button>
+            </>
+          )}
+        </div>
       </div>
 
       {filtered.length === 0 ? (
@@ -194,25 +273,33 @@ export const ExploreJobsPage: React.FC<{ seekerMode?: boolean }> = ({ seekerMode
           }
         />
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filtered.map((job) => (
-            <JobCard
-              key={job.id}
-              job={job}
-              detailPath={seekerMode ? `/seeker/jobs/${job.id}` : `/jobs/${job.id}`}
-              applied={appliedJobIds.has(job.id)}
-              saved={Boolean(currentProfile?.savedJobIds.includes(job.id))}
-              onToggleSave={
-                currentUser?.role === 'job_seeker'
-                  ? () => {
-                      const saved = toggleSaveJob(currentUser.id, job.id);
-                      toast('success', saved ? 'Saved to bookmarks' : 'Removed from saved jobs');
-                    }
-                  : undefined
-              }
-            />
-          ))}
-        </div>
+        <>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {pagedJobs.map((job) => (
+              <JobCard
+                key={job.id}
+                job={job}
+                detailPath={seekerMode ? `/seeker/jobs/${job.id}` : `/jobs/${job.id}`}
+                applied={appliedJobIds.has(job.id)}
+                saved={Boolean(currentProfile?.savedJobIds.includes(job.id))}
+                onToggleSave={
+                  currentUser?.role === 'job_seeker'
+                    ? () => {
+                        const saved = toggleSaveJob(currentUser.id, job.id);
+                        toast('success', saved ? 'Saved to bookmarks' : 'Removed from saved jobs');
+                      }
+                    : undefined
+                }
+              />
+            ))}
+          </div>
+          <Pagination
+            page={page}
+            pageSize={PAGE_SIZE}
+            totalItems={filtered.length}
+            onPageChange={setPage}
+          />
+        </>
       )}
     </div>
   );
