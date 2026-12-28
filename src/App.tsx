@@ -55,6 +55,9 @@ const AdminManageJobs = lazy(() =>
 const AdminApplications = lazy(() =>
   import('./pages/admin/AdminApplications').then((m) => ({ default: m.AdminApplications })),
 );
+const AdminPipeline = lazy(() =>
+  import('./pages/admin/AdminPipeline').then((m) => ({ default: m.AdminPipeline })),
+);
 const AdminJobSeekers = lazy(() =>
   import('./pages/admin/AdminJobSeekers').then((m) => ({ default: m.AdminJobSeekers })),
 );
@@ -84,6 +87,9 @@ const SeekerRecommendedJobs = lazy(() =>
 );
 const SeekerApplications = lazy(() =>
   import('./pages/seeker/SeekerApplications').then((m) => ({ default: m.SeekerApplications })),
+);
+const SeekerInterviews = lazy(() =>
+  import('./pages/seeker/SeekerInterviews').then((m) => ({ default: m.SeekerInterviews })),
 );
 const SeekerSavedJobs = lazy(() =>
   import('./pages/seeker/SeekerSavedJobs').then((m) => ({ default: m.SeekerSavedJobs })),
@@ -153,6 +159,7 @@ const AppRoutes: React.FC = () => {
             <Route path="jobs" element={<AdminManageJobs />} />
             <Route path="jobs/:jobId/edit" element={<AdminPostJob />} />
             <Route path="applications" element={<AdminApplications />} />
+            <Route path="pipeline" element={<AdminPipeline />} />
             <Route path="seekers" element={<AdminJobSeekers />} />
             <Route path="posters" element={<AdminPosterGenerator />} />
             <Route
@@ -184,6 +191,7 @@ const AppRoutes: React.FC = () => {
             <Route path="jobs/:jobId" element={<JobDetailView backTo="/seeker/jobs" />} />
             <Route path="recommended" element={<SeekerRecommendedJobs />} />
             <Route path="applications" element={<SeekerApplications />} />
+            <Route path="interviews" element={<SeekerInterviews />} />
             <Route
               path="notifications"
               element={
