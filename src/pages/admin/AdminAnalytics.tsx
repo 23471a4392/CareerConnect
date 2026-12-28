@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Briefcase, CheckCircle2, Download, FileText, RotateCcw, XCircle } from 'lucide-react';
+import { Briefcase, CheckCircle2, Download, FileText, Printer, RotateCcw, XCircle } from 'lucide-react';
 import {
   Area,
   AreaChart,
@@ -48,10 +48,20 @@ export const AdminAnalytics: React.FC = () => {
         title="Analytics & Reports"
         subtitle="Filter recruitment trends by date range and job category, and export reports as CSV."
         actions={
-          <button type="button" onClick={handleExportCsv} className="cc-btn-primary py-1.5 text-xs">
-            <Download className="w-3.5 h-3.5" />
-            Export Filtered CSV
-          </button>
+          <div className="flex items-center gap-2 print-hidden">
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="cc-btn-secondary py-1.5 text-xs"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              Print Report
+            </button>
+            <button type="button" onClick={handleExportCsv} className="cc-btn-primary py-1.5 text-xs">
+              <Download className="w-3.5 h-3.5" />
+              Export Filtered CSV
+            </button>
+          </div>
         }
       />
 
