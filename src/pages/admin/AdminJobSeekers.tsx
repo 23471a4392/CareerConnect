@@ -16,10 +16,8 @@ import { toggleUserActiveStatus } from '../../services/authService';
 import { buildSeekersCsv } from '../../services/analyticsService';
 import { getAllSeekersWithUsers, setSeekerVerification } from '../../services/profileService';
 import { downloadTextFile, formatDate, todayDateString } from '../../utils/format';
-import {
-  ResumePreviewModal,
-  triggerResumeDownload,
-} from '../../components/shared/ResumePreviewModal';
+import { ResumePreviewModal } from '../../components/shared/ResumePreviewModal';
+import { triggerResumeDownload } from '../../utils/resumeDownload';
 import { ApplicationStatusBadge } from '../../components/shared/StatusBadge';
 import { Pagination } from '../../components/shared/Pagination';
 import { Avatar, ConfirmDialog, EmptyState, Modal, PageHeader } from '../../components/ui';
