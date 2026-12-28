@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Bell, CheckCheck, CheckCircle2, Trash2, ExternalLink } from 'lucide-react';
+import { Bell, CheckCheck, CheckCircle2, Search, Trash2, ExternalLink } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import {
@@ -17,13 +17,43 @@ export const NotificationsView: React.FC<{ title: string; subtitle: string }> = 
 }) => {
   const { currentUser, notifications, unreadCount, toast } = useApp();
   const [filter, setFilter] = useState<'all' | 'unread' | 'read'>('all');
+  const [category, setCategory] = useState<'all' | 'applications' | 'jobs' | 'reminders' | 'account'>('all');
+  const [search, setSearch] = useState('');
   const navigate = useNavigate();
 
   const visible = useMemo(() => {
-    if (filter === 'unread') return notifications.filter((n) => !n.isRead);
-    if (filter === 'read') return notifications.filter((n) => n.isRead);
-    return notifications;
-  }, [notifications, filter]);
+    const q = search.trim().toLowerCase();
+    return notifications.filter((n) => {
+      if (filter === 'unread' && n.isRead) return false;
+      if (filter === 'read' && !n.isRead) return false;
+      if (category === 'applications') {
+        if (
+          n.type !== 'application_submitted' &&
+          n.type !== 'application_received' &&
+          n.type !== 'status_updated'
+        ) {
+          return false;
+        }
+      } else if (category === 'jobs' && n.type !== 'job_posted') {
+        return false;
+      } else if (category === 'reminders' && n.type !== 'deadline_reminder') {
+        return false;
+      } else if (category === 'account') {
+        if (
+          n.type !== 'candidate_registered' &&
+          n.type !== 'profile_updated' &&
+          n.type !== 'contact_inquiry'
+        ) {
+          return false;
+        }
+      }
+      if (q) {
+        const hay = `${n.title} ${n.message} ${n.candidateName || ''} ${n.appliedJob || ''} ${n.relatedApplicationId || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [notifications, filter, category, search]);
 
   if (!currentUser) return null;
 
@@ -74,29 +104,59 @@ export const NotificationsView: React.FC<{ title: string; subtitle: string }> = 
         }
       />
 
-      <div className="flex items-center gap-2 mb-4">
-        {(['all', 'unread', 'read'] as const).map((tab) => {
-          const count =
-            tab === 'all'
-              ? notifications.length
-              : tab === 'unread'
-                ? unreadCount
-                : notifications.length - unreadCount;
-          return (
-            <button
-              key={tab}
-              type="button"
-              onClick={() => setFilter(tab)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold capitalize transition-colors ${
-                filter === tab
-                  ? 'bg-charcoal text-white dark:bg-emeraldBrand'
-                  : 'bg-white dark:bg-[#181E1B] border border-[#E4DFD4] dark:border-[#2C3530] text-charcoal-600 dark:text-[#B5BFB9] hover:bg-warm-100'
-              }`}
-            >
-              {tab} ({count})
-            </button>
-          );
-        })}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-4">
+        <div className="flex items-center gap-2 flex-wrap">
+          {(['all', 'unread', 'read'] as const).map((tab) => {
+            const count =
+              tab === 'all'
+                ? notifications.length
+                : tab === 'unread'
+                  ? unreadCount
+                  : notifications.length - unreadCount;
+            return (
+              <button
+                key={tab}
+                type="button"
+                onClick={() => setFilter(tab)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold capitalize transition-colors ${
+                  filter === tab
+                    ? 'bg-charcoal text-white dark:bg-emeraldBrand'
+                    : 'bg-white dark:bg-[#181E1B] border border-[#E4DFD4] dark:border-[#2C3530] text-charcoal-600 dark:text-[#B5BFB9] hover:bg-warm-100'
+                }`}
+              >
+                {tab} ({count})
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex flex-col sm:flex-row gap-2">
+          <div className="relative sm:w-60">
+            <Search className="w-4 h-4 text-charcoal-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              className="cc-input pl-9 py-1.5 text-xs"
+              placeholder="Search notifications..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+          <select
+            className="cc-input py-1.5 text-xs sm:w-44"
+            value={category}
+            onChange={(e) =>
+              setCategory(
+                e.target.value as 'all' | 'applications' | 'jobs' | 'reminders' | 'account',
+              )
+            }
+            aria-label="Filter notification type"
+          >
+            <option value="all">All Types</option>
+            <option value="applications">Applications &amp; Status</option>
+            <option value="jobs">Jobs &amp; Alerts</option>
+            <option value="reminders">Deadline Reminders</option>
+            <option value="account">Accounts &amp; Inquiries</option>
+          </select>
+        </div>
       </div>
 
       {visible.length === 0 ? (
