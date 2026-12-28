@@ -283,6 +283,20 @@ export interface JobOffer {
   updatedAt: string;
 }
 
+export interface DirectMessage {
+  id: string;
+  threadKey: string;
+  applicationId?: string;
+  senderId: string;
+  senderName: string;
+  senderRole: UserRole;
+  recipientId: string;
+  recipientName: string;
+  body: string;
+  isRead: boolean;
+  createdAt: string;
+}
+
 export interface PortalSettings {
   portalName: string;
   supportEmail: string;
@@ -307,6 +321,7 @@ export interface DatabaseSchema {
   auditLogs?: AuditLogEntry[];
   interviews?: Interview[];
   offers?: JobOffer[];
+  messages?: DirectMessage[];
   settings: PortalSettings;
   adminPreferences: NotificationPreferences;
 }
