@@ -1,6 +1,7 @@
 import { AdminRemark, Application, ApplicationStatus, ResumeFileMeta } from '../types';
 import { isDeadlinePassed } from '../utils/format';
 import { generateApplicationId, generateEntityId } from '../utils/id';
+import { matchJobToProfile } from '../utils/match';
 import { assertAdmin, assertJobSeeker, ensureDatabase, mutateDatabase } from './dbService';
 import { recordAuditLog } from './auditService';
 import { appendNotification, notifyAdmins } from './notificationService';
@@ -81,6 +82,27 @@ export function submitApplication(
     const existingIds = new Set(db.applications.map((a) => a.id));
     const applicationId = generateApplicationId(existingIds);
 
+    const threshold = Math.min(100, Math.max(0, Number(db.settings.autoShortlistMinMatchPct) || 0));
+    const fit = threshold > 0 ? matchJobToProfile(job, profile) : null;
+    const autoShortlisted = Boolean(fit && fit.score >= threshold);
+
+    const statusHistory: Application['statusHistory'] = [
+      {
+        status: 'Pending',
+        note: 'Application submitted via CareerConnect.',
+        updatedBy: profile.fullName || user.fullName,
+        updatedAt: now,
+      },
+    ];
+    if (autoShortlisted && fit) {
+      statusHistory.push({
+        status: 'Shortlisted',
+        note: `Auto-shortlisted by workflow rule (profile fit ${fit.score}% >= ${threshold}%).`,
+        updatedBy: 'CareerConnect Automation',
+        updatedAt: now,
+      });
+    }
+
     const application: Application = {
       id: applicationId,
       jobId: job.id,
@@ -97,26 +119,32 @@ export function submitApplication(
       resume: chosenResume,
       coverLetter: input.coverLetter.trim(),
       additionalMessage: input.additionalMessage?.trim() || '',
-      status: 'Pending',
-      statusHistory: [
-        {
-          status: 'Pending',
-          note: 'Application submitted via CareerConnect.',
-          updatedBy: profile.fullName || user.fullName,
-          updatedAt: now,
-        },
-      ],
+      status: autoShortlisted ? 'Shortlisted' : 'Pending',
+      statusHistory,
       appliedAt: now,
       updatedAt: now,
     };
 
     db.applications.unshift(application);
 
+    if (autoShortlisted && fit) {
+      recordAuditLog(db, {
+        actorId: 'system-automation',
+        actorName: 'CareerConnect Automation',
+        action: 'application_status_changed',
+        targetType: 'application',
+        targetId: applicationId,
+        summary: `Auto-shortlisted ${application.candidateName}'s application (${job.title}) at ${fit.score}% match`,
+      });
+    }
+
     // Workflow 1: Notify ALL active admins immediately
     notifyAdmins(db, {
       type: 'application_received',
-      title: 'New Application Received',
-      message: `${application.candidateName} applied for ${job.title} (${applicationId}).`,
+      title: autoShortlisted ? 'New Application (Auto-Shortlisted)' : 'New Application Received',
+      message: autoShortlisted && fit
+        ? `${application.candidateName} applied for ${job.title} (${applicationId}) and was auto-shortlisted (${fit.score}% match).`
+        : `${application.candidateName} applied for ${job.title} (${applicationId}).`,
       relatedJobId: job.id,
       relatedApplicationId: applicationId,
       relatedCandidateId: seekerUserId,
@@ -127,18 +155,36 @@ export function submitApplication(
 
     // Workflow 1: Confirmation notification strictly to this job seeker
     if (profile.preferences.applicationUpdates) {
+      const customAck = (db.settings.autoAckMessage || '').trim();
       appendNotification(db, {
         recipientId: seekerUserId,
         recipientRole: 'job_seeker',
         type: 'application_submitted',
         title: 'Application Submitted',
-        message: `Your application for ${job.title} has been successfully submitted.`,
+        message: customAck
+          ? `Your application for ${job.title} has been successfully submitted. ${customAck}`
+          : `Your application for ${job.title} has been successfully submitted.`,
         relatedJobId: job.id,
         relatedApplicationId: applicationId,
         candidateName: application.candidateName,
         appliedJob: job.title,
         actionUrl: `/seeker/applications?id=${applicationId}`,
       });
+
+      if (autoShortlisted && fit) {
+        appendNotification(db, {
+          recipientId: seekerUserId,
+          recipientRole: 'job_seeker',
+          type: 'status_updated',
+          title: 'Application Shortlisted',
+          message: `Congratulations! Your application for ${job.title} has been shortlisted (${fit.score}% profile match).`,
+          relatedJobId: job.id,
+          relatedApplicationId: applicationId,
+          candidateName: application.candidateName,
+          appliedJob: job.title,
+          actionUrl: `/seeker/applications?id=${applicationId}`,
+        });
+      }
     }
 
     return { ...application };
