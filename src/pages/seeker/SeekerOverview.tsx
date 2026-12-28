@@ -3,24 +3,28 @@ import {
   ArrowRight,
   Bell,
   Briefcase,
+  Calendar,
   CheckCircle2,
   Clock,
   FileCheck2,
+  Gift,
   Sparkles,
   UserCheck,
   XCircle,
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
+import { getInterviewsForCandidate } from '../../services/interviewService';
 import { toggleSaveJob } from '../../services/jobService';
-import { formatDate, formatRelativeTime } from '../../utils/format';
+import { getOffersForCandidate } from '../../services/offerService';
+import { formatDate, formatDateTime, formatRelativeTime } from '../../utils/format';
 import { calculateProfileCompletion, getRecommendedJobs } from '../../utils/match';
 import { JobCard } from '../../components/shared/JobCard';
 import { ApplicationStatusBadge } from '../../components/shared/StatusBadge';
 import { PageHeader, StatCard } from '../../components/ui';
 
 export const SeekerOverview: React.FC = () => {
-  const { currentUser, currentProfile, jobs, applications, notifications, toast } = useApp();
+  const { currentUser, currentProfile, jobs, applications, notifications, db, toast } = useApp();
   const navigate = useNavigate();
 
   const completion = useMemo(
@@ -42,6 +46,22 @@ export const SeekerOverview: React.FC = () => {
   );
 
   const recentJobs = useMemo(() => activeJobs.slice(0, 3), [activeJobs]);
+
+  const upcomingInterviews = useMemo(() => {
+    void db.interviews;
+    if (!currentUser) return [];
+    return getInterviewsForCandidate(currentUser.id)
+      .filter((i) => i.status === 'Scheduled')
+      .slice(0, 3);
+  }, [db.interviews, currentUser]);
+
+  const pendingOffers = useMemo(() => {
+    void db.offers;
+    if (!currentUser) return [];
+    return getOffersForCandidate(currentUser.id)
+      .filter((o) => o.status === 'Sent')
+      .slice(0, 3);
+  }, [db.offers, currentUser]);
 
   const pendingCount = myApps.filter((a) => a.status === 'Pending' || a.status === 'Under Review' || a.status === 'Shortlisted').length;
   const acceptedCount = myApps.filter((a) => a.status === 'Accepted').length;
@@ -145,6 +165,73 @@ export const SeekerOverview: React.FC = () => {
           onClick={() => navigate('/seeker/applications')}
         />
       </div>
+
+      {/* Upcoming Interviews & Pending Offers */}
+      {(upcomingInterviews.length > 0 || pendingOffers.length > 0) && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className="cc-card p-4 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-extrabold flex items-center gap-1.5">
+                <Calendar className="w-4 h-4 text-emeraldBrand" />
+                Upcoming Interviews ({upcomingInterviews.length})
+              </h2>
+              <Link to="/seeker/interviews" className="text-xs font-bold text-emeraldBrand hover:underline">
+                View schedule
+              </Link>
+            </div>
+            {upcomingInterviews.length === 0 ? (
+              <p className="text-xs text-charcoal-500">No scheduled interviews right now.</p>
+            ) : (
+              <div className="divide-y divide-[#EFEBE2] dark:divide-[#242D28]">
+                {upcomingInterviews.map((item) => (
+                  <div key={item.id} className="py-2 flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold truncate">{item.round} · {item.jobTitle}</p>
+                      <p className="text-[11px] text-charcoal-500 truncate">
+                        {item.companyName} · {item.mode} · {formatDateTime(item.scheduledAt)}
+                      </p>
+                    </div>
+                    <Link to="/seeker/interviews" className="text-xs font-bold text-emeraldBrand hover:underline shrink-0">
+                      Details
+                    </Link>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="cc-card p-4 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-extrabold flex items-center gap-1.5">
+                <Gift className="w-4 h-4 text-terracotta" />
+                Pending Job Offers ({pendingOffers.length})
+              </h2>
+              <Link to="/seeker/interviews" className="text-xs font-bold text-emeraldBrand hover:underline">
+                Review offers
+              </Link>
+            </div>
+            {pendingOffers.length === 0 ? (
+              <p className="text-xs text-charcoal-500">No offers awaiting your response.</p>
+            ) : (
+              <div className="divide-y divide-[#EFEBE2] dark:divide-[#242D28]">
+                {pendingOffers.map((offer) => (
+                  <div key={offer.id} className="py-2 flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold truncate">{offer.jobTitle} · {offer.compensation}</p>
+                      <p className="text-[11px] text-charcoal-500 truncate">
+                        {offer.companyName} · Respond by {formatDate(offer.expiryDate)}
+                      </p>
+                    </div>
+                    <Link to="/seeker/interviews" className="cc-btn-primary py-1 px-2.5 text-[11px] shrink-0">
+                      Respond
+                    </Link>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Recommended Jobs */}
       <section className="space-y-3">
