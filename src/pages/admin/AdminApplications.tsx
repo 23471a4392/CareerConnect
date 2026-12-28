@@ -16,8 +16,9 @@ import {
   getRemarksForApplication,
   updateApplicationStatus,
 } from '../../services/applicationService';
+import { buildApplicationsCsv } from '../../services/analyticsService';
 import { Application, ApplicationStatus, JobCategory } from '../../types';
-import { formatDate, formatDateTime } from '../../utils/format';
+import { downloadTextFile, formatDate, formatDateTime, todayDateString } from '../../utils/format';
 import {
   ResumePreviewModal,
   triggerResumeDownload,
@@ -154,6 +155,25 @@ export const AdminApplications: React.FC = () => {
       <PageHeader
         title="All Applications"
         subtitle={`Showing ${filtered.length} of ${applications.length} total submissions · Status changes automatically notify candidates`}
+        actions={
+          <button
+            type="button"
+            className="cc-btn-secondary py-1.5 text-xs"
+            disabled={filtered.length === 0}
+            onClick={() => {
+              const csv = buildApplicationsCsv(filtered);
+              downloadTextFile(
+                csv,
+                `careerconnect-applications-${todayDateString()}.csv`,
+                'text/csv;charset=utf-8;',
+              );
+              toast('success', 'Applications CSV exported', `${filtered.length} application row(s) exported.`);
+            }}
+          >
+            <Download className="w-3.5 h-3.5" />
+            Export CSV
+          </button>
+        }
       />
 
       <div className="cc-card p-3.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3">
