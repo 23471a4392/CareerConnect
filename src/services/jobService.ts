@@ -358,6 +358,84 @@ export function requestJobChanges(adminUserId: string, jobId: string, note: stri
   });
 }
 
+export function importJobsBatch(
+  adminUserId: string,
+  items: JobInput[],
+): { created: Job[]; posters: JobPoster[] } {
+  if (items.length === 0) return { created: [], posters: [] };
+  for (const item of items) {
+    validateJobInput(item);
+  }
+
+  return mutateDatabase((db) => {
+    const admin = assertAdmin(db, adminUserId);
+    const now = new Date().toISOString();
+    const existingIds = new Set(db.jobs.map((j) => j.id));
+    const created: Job[] = [];
+    const posters: JobPoster[] = [];
+
+    for (const input of items) {
+      const jobId = generateJobId(existingIds);
+      existingIds.add(jobId);
+
+      const job: Job = {
+        id: jobId,
+        title: input.title.trim(),
+        companyName: input.companyName.trim(),
+        companyLogoBlobId: input.companyLogoBlobId,
+        companyLogoUrl: input.companyLogoUrl?.trim() || '',
+        category: input.category,
+        jobType: input.jobType,
+        description: input.description.trim(),
+        requiredSkills: [...input.requiredSkills],
+        qualification: input.qualification.trim(),
+        experienceRequired: input.experienceRequired,
+        salary: input.salary.trim(),
+        salaryMinAnnualInr: parseSalaryToAnnualInr(input.salary),
+        location: input.location.trim(),
+        workMode: input.workMode,
+        openings: Math.round(input.openings),
+        deadline: input.deadline,
+        applicationUrl: input.applicationUrl?.trim() || '',
+        additionalInstructions: input.additionalInstructions?.trim() || '',
+        status: 'Inactive',
+        approvalStatus: 'Pending Review',
+        createdBy: adminUserId,
+        createdAt: now,
+        updatedAt: now,
+      };
+      db.jobs.unshift(job);
+      created.push({ ...job });
+
+      const targetUrl = job.applicationUrl || `${getOriginUrl()}/jobs/${job.id}`;
+      const poster: JobPoster = {
+        id: `PST-${job.id}`,
+        jobId: job.id,
+        theme: db.settings.defaultPosterTheme || 'emerald',
+        format: db.settings.defaultPosterFormat || 'portrait',
+        targetUrl,
+        shareCaption: buildPosterCaption(job, targetUrl),
+        version: 1,
+        generatedAt: now,
+        updatedAt: now,
+      };
+      db.posters.unshift(poster);
+      posters.push({ ...poster });
+
+      recordAuditLog(db, {
+        actorId: admin.id,
+        actorName: admin.fullName,
+        action: 'job_created',
+        targetType: 'job',
+        targetId: job.id,
+        summary: `Imported draft "${job.title}" at ${job.companyName} via CSV`,
+      });
+    }
+
+    return { created, posters };
+  });
+}
+
 export function cloneJob(adminUserId: string, jobId: string): { job: Job; poster: JobPoster } {
   return mutateDatabase((db) => {
     const admin = assertAdmin(db, adminUserId);
