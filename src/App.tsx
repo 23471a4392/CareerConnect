@@ -8,6 +8,7 @@ import { AdminLayout } from './components/layouts/AdminLayout';
 import { SeekerLayout } from './components/layouts/SeekerLayout';
 
 import { AccessDenied } from './components/shared/AccessDenied';
+import { CommandPalette } from './components/shared/CommandPalette';
 import { ErrorBoundary } from './components/shared/ErrorBoundary';
 import { ToastContainer } from './components/ui';
 
@@ -214,6 +215,7 @@ const AppRoutes: React.FC = () => {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>
+      <CommandPalette />
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
     </>
   );
