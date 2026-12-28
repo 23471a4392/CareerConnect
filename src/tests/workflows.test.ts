@@ -24,10 +24,13 @@ import {
 import { ensureDatabase } from '../services/dbService';
 import {
   createJob,
+  createSavedCollection,
   deleteJob,
+  deleteSavedCollection,
   filterJobs,
   getJobById,
   setJobStatus,
+  toggleJobInCollection,
   toggleSaveJob,
   updateJob,
 } from '../services/jobService';
@@ -460,5 +463,23 @@ describe('CareerConnect End-to-End Workflows & Security', () => {
         (n) => n.title === 'Application Withdrawn' && n.relatedApplicationId === pendingApp.id,
       ),
     ).toBe(true);
+  });
+
+  it('Candidate can organize saved jobs into custom collections', () => {
+    const ananya = signIn({
+      email: 'ananya.sharma@careerconnect.local',
+      password: DEMO_SEEKER_HINT_PW,
+      expectedRole: 'job_seeker',
+    });
+    const col = createSavedCollection(ananya.id, 'Top Priority');
+    expect(() => createSavedCollection(ananya.id, 'top priority')).toThrow(/already exists/i);
+    expect(toggleJobInCollection(ananya.id, col.id, 'CC-JOB-2026-1002')).toBe(true);
+    expect(
+      readDatabase()!.profiles.find((p) => p.userId === ananya.id)?.savedCollections?.[0].jobIds,
+    ).toContain('CC-JOB-2026-1002');
+    deleteSavedCollection(ananya.id, col.id);
+    expect(
+      readDatabase()!.profiles.find((p) => p.userId === ananya.id)?.savedCollections,
+    ).toHaveLength(0);
   });
 });
