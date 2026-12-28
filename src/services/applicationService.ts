@@ -267,3 +267,45 @@ export function addAdminRemark(
     return remark;
   });
 }
+
+export function withdrawApplication(
+  seekerUserId: string,
+  applicationId: string,
+  reason?: string,
+): Application {
+  return mutateDatabase((db) => {
+    const user = assertJobSeeker(db, seekerUserId);
+    const idx = db.applications.findIndex((a) => a.id === applicationId);
+    if (idx === -1) throw new Error('Application not found.');
+    const app = db.applications[idx];
+
+    if (app.candidateId !== seekerUserId) {
+      throw new Error('You can only withdraw your own applications.');
+    }
+    if (app.status !== 'Pending' && app.status !== 'Under Review') {
+      throw new Error(
+        `Applications in "${app.status}" status can no longer be withdrawn.`,
+      );
+    }
+
+    db.applications.splice(idx, 1);
+    db.remarks = db.remarks.filter((r) => r.applicationId !== applicationId);
+
+    const cleanedReason = (reason || '').trim();
+    notifyAdmins(db, {
+      type: 'status_updated',
+      title: 'Application Withdrawn',
+      message: cleanedReason
+        ? `${user.fullName} withdrew their application for ${app.jobTitle} (${app.id}). Reason: ${cleanedReason}`
+        : `${user.fullName} withdrew their application for ${app.jobTitle} (${app.id}).`,
+      relatedJobId: app.jobId,
+      relatedApplicationId: app.id,
+      relatedCandidateId: seekerUserId,
+      candidateName: user.fullName,
+      appliedJob: app.jobTitle,
+      actionUrl: '/admin/applications',
+    });
+
+    return { ...app };
+  });
+}

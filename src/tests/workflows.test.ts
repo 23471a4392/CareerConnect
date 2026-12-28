@@ -11,6 +11,7 @@ import {
   getApplicationsForCandidate,
   submitApplication,
   updateApplicationStatus,
+  withdrawApplication,
 } from '../services/applicationService';
 import {
   changePassword,
@@ -436,5 +437,28 @@ describe('CareerConnect End-to-End Workflows & Security', () => {
     const validLan = getScannableApplyUrlStatus('http://192.168.1.35:5173/jobs/CC-JOB-2026-1001');
     expect(validLan.scannable).toBe(true);
     expect(validLan.isLan).toBe(true);
+  });
+
+  it('Candidate can withdraw own Pending application, notifies admin, and blocks final statuses', () => {
+    const ananya = signIn({
+      email: 'ananya.sharma@careerconnect.local',
+      password: DEMO_SEEKER_HINT_PW,
+      expectedRole: 'job_seeker',
+    });
+    const admin = readDatabase()!.users.find((u) => u.role === 'admin')!;
+    const myApps = getApplicationsForCandidate(ananya.id);
+    const pendingApp = myApps.find((a) => a.status === 'Pending')!;
+    const shortlistedApp = myApps.find((a) => a.status === 'Shortlisted')!;
+
+    expect(() => withdrawApplication(ananya.id, shortlistedApp.id)).toThrow(/no longer be withdrawn/i);
+
+    const removed = withdrawApplication(ananya.id, pendingApp.id, 'Accepted another offer');
+    expect(removed.id).toBe(pendingApp.id);
+    expect(getApplicationsForCandidate(ananya.id).some((a) => a.id === pendingApp.id)).toBe(false);
+    expect(
+      getNotificationsForUser(admin.id).some(
+        (n) => n.title === 'Application Withdrawn' && n.relatedApplicationId === pendingApp.id,
+      ),
+    ).toBe(true);
   });
 });
