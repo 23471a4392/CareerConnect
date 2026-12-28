@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Menu, X, LayoutDashboard, Github, Linkedin, Mail, Twitter } from 'lucide-react';
+import { Menu, X, LayoutDashboard, Github, Linkedin, Mail, Search, Twitter } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { BrandMark, ThemeToggle } from '../shared/BrandMark';
 
@@ -33,6 +33,10 @@ export const PublicLayout: React.FC = () => {
     { label: 'Companies', to: '/companies' },
     { label: 'Contact', to: '/contact' },
   ];
+
+  const openCommandPalette = () => {
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }));
+  };
 
   const handleSocialClick = (platform: string, handle: string) => {
     if (navigator.clipboard) {
@@ -80,6 +84,18 @@ export const PublicLayout: React.FC = () => {
           </nav>
 
           <div className="hidden lg:flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={openCommandPalette}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#D8D2C6] dark:border-[#34403A] bg-white/80 dark:bg-[#181E1B] text-xs text-charcoal-500 dark:text-[#98A49D] hover:text-charcoal dark:hover:text-white transition-colors"
+              aria-label="Open quick search (Ctrl+K)"
+            >
+              <Search className="w-3.5 h-3.5" />
+              <span>Search</span>
+              <kbd className="text-[10px] font-mono px-1 rounded bg-warm-200 dark:bg-[#232B27]">
+                Ctrl K
+              </kbd>
+            </button>
             <ThemeToggle />
             {currentUser ? (
               <Link to={dashboardPath} className="cc-btn-primary">
@@ -99,6 +115,14 @@ export const PublicLayout: React.FC = () => {
           </div>
 
           <div className="flex lg:hidden items-center gap-1">
+            <button
+              type="button"
+              onClick={openCommandPalette}
+              className="p-2 rounded-lg hover:bg-warm-200 dark:hover:bg-[#232B27]"
+              aria-label="Open quick search"
+            >
+              <Search className="w-4 h-4" />
+            </button>
             <ThemeToggle />
             <button
               type="button"
@@ -220,6 +244,11 @@ export const PublicLayout: React.FC = () => {
                 <li>
                   <Link to="/jobs" className="hover:text-white transition-colors">
                     Explore Jobs
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/companies" className="hover:text-white transition-colors">
+                    Companies
                   </Link>
                 </li>
                 <li>
