@@ -1,10 +1,14 @@
 import React, { useMemo, useState } from 'react';
 import { Download, History, Search } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import { buildAuditLogsCsv, getAuditLogs } from '../../services/auditService';
 import { AuditAction } from '../../types';
 import { downloadTextFile, formatDateTime, todayDateString } from '../../utils/format';
+import { Pagination } from '../../components/shared/Pagination';
 import { EmptyState, PageHeader } from '../../components/ui';
+
+const AUDIT_PAGE_SIZE = 10;
 
 const ACTION_LABELS: Record<AuditAction, string> = {
   job_created: 'Job Posted',
@@ -22,6 +26,7 @@ export const AdminAuditLogs: React.FC = () => {
   const [search, setSearch] = useState('');
   const [actionFilter, setActionFilter] = useState<AuditAction | 'all'>('all');
   const [targetFilter, setTargetFilter] = useState<'all' | 'job' | 'application' | 'user'>('all');
+  const [page, setPage] = useState(1);
 
   const logs = useMemo(() => {
     void db.auditLogs;
@@ -40,6 +45,19 @@ export const AdminAuditLogs: React.FC = () => {
       return true;
     });
   }, [logs, search, actionFilter, targetFilter]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / AUDIT_PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pagedLogs = useMemo(
+    () => filtered.slice((safePage - 1) * AUDIT_PAGE_SIZE, safePage * AUDIT_PAGE_SIZE),
+    [filtered, safePage],
+  );
+
+  const getTargetPath = (targetType: 'job' | 'application' | 'user', targetId: string) => {
+    if (targetType === 'application') return `/admin/applications?id=${targetId}`;
+    if (targetType === 'job') return `/admin/jobs/${targetId}/edit`;
+    return '/admin/seekers';
+  };
 
   return (
     <div className="space-y-4">
@@ -122,7 +140,7 @@ export const AdminAuditLogs: React.FC = () => {
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((entry) => (
+                {pagedLogs.map((entry) => (
                   <tr key={entry.id} className="hover:bg-warm-50 dark:hover:bg-[#1D2420]">
                     <td className="cc-table-td text-xs whitespace-nowrap">
                       {formatDateTime(entry.createdAt)}
@@ -137,7 +155,16 @@ export const AdminAuditLogs: React.FC = () => {
                     </td>
                     <td className="cc-table-td font-mono text-[11px] whitespace-nowrap">
                       <span className="uppercase text-charcoal-400 mr-1">{entry.targetType}:</span>
-                      {entry.targetId}
+                      {entry.action === 'job_deleted' ? (
+                        entry.targetId
+                      ) : (
+                        <Link
+                          to={getTargetPath(entry.targetType, entry.targetId)}
+                          className="text-emeraldBrand hover:underline"
+                        >
+                          {entry.targetId}
+                        </Link>
+                      )}
                     </td>
                     <td className="cc-table-td text-xs text-charcoal-600 dark:text-[#C4CCC7]">
                       {entry.summary}
@@ -146,6 +173,14 @@ export const AdminAuditLogs: React.FC = () => {
                 ))}
               </tbody>
             </table>
+          </div>
+          <div className="px-4 pb-3 border-t border-[#EFEBE2] dark:border-[#242D28]">
+            <Pagination
+              page={safePage}
+              pageSize={AUDIT_PAGE_SIZE}
+              totalItems={filtered.length}
+              onPageChange={setPage}
+            />
           </div>
         </div>
       )}
