@@ -5,6 +5,7 @@ import {
   Briefcase,
   FilePlus2,
   FileText,
+  History,
   Image as ImageIcon,
   LayoutDashboard,
   LogOut,
@@ -29,6 +30,7 @@ const ADMIN_NAV = [
   { to: '/admin/posters', label: 'Job Poster Generator', icon: ImageIcon },
   { to: '/admin/notifications', label: 'Notifications', icon: Bell, badge: true },
   { to: '/admin/analytics', label: 'Analytics', icon: BarChart3 },
+  { to: '/admin/audit-logs', label: 'Audit Logs', icon: History },
   { to: '/admin/settings', label: 'Settings', icon: Settings },
 ];
 
