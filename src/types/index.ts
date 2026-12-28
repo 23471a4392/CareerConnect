@@ -222,6 +222,27 @@ export interface ContactInquiry {
   createdAt: string;
 }
 
+export type AuditAction =
+  | 'job_created'
+  | 'job_updated'
+  | 'job_cloned'
+  | 'job_status_changed'
+  | 'job_deleted'
+  | 'application_status_changed'
+  | 'application_remark_added'
+  | 'user_status_changed';
+
+export interface AuditLogEntry {
+  id: string;
+  actorId: string;
+  actorName: string;
+  action: AuditAction;
+  targetType: 'job' | 'application' | 'user';
+  targetId: string;
+  summary: string;
+  createdAt: string;
+}
+
 export interface PortalSettings {
   portalName: string;
   supportEmail: string;
@@ -243,6 +264,7 @@ export interface DatabaseSchema {
   notifications: Notification[];
   posters: JobPoster[];
   contactInquiries: ContactInquiry[];
+  auditLogs?: AuditLogEntry[];
   settings: PortalSettings;
   adminPreferences: NotificationPreferences;
 }
