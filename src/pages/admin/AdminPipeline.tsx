@@ -1,19 +1,28 @@
 import React, { useMemo, useState } from 'react';
-import { Award, CalendarClock, CheckCircle2, Plus, Send, Star } from 'lucide-react';
+import { Award, CalendarClock, CheckCircle2, Download, Plus, Search, Send, Star } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import {
+  buildInterviewsCsv,
   getAllInterviews,
   scheduleInterview,
   updateInterviewFeedback,
 } from '../../services/interviewService';
-import { createOffer, getAllOffers, sendDraftOffer } from '../../services/offerService';
-import { Interview, InterviewMode, InterviewStatus } from '../../types';
-import { formatDate, formatDateTime, shiftDateDays } from '../../utils/format';
+import {
+  buildOffersCsv,
+  createOffer,
+  getAllOffers,
+  sendDraftOffer,
+} from '../../services/offerService';
+import { Interview, InterviewMode, InterviewStatus, OfferStatus } from '../../types';
+import { downloadTextFile, formatDate, formatDateTime, shiftDateDays, todayDateString } from '../../utils/format';
 import { EmptyState, Modal, PageHeader } from '../../components/ui';
 
 export const AdminPipeline: React.FC = () => {
   const { currentUser, applications, db, toast } = useApp();
   const [tab, setTab] = useState<'interviews' | 'offers'>('interviews');
+  const [search, setSearch] = useState('');
+  const [intStatusFilter, setIntStatusFilter] = useState<InterviewStatus | 'All'>('All');
+  const [offerStatusFilter, setOfferStatusFilter] = useState<OfferStatus | 'All'>('All');
 
   const [intModalOpen, setIntModalOpen] = useState(false);
   const [intAppId, setIntAppId] = useState(applications[0]?.id || '');
@@ -45,6 +54,28 @@ export const AdminPipeline: React.FC = () => {
     void db.offers;
     return getAllOffers();
   }, [db.offers]);
+
+  const filteredInterviews = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return interviews.filter((i) => {
+      if (intStatusFilter !== 'All' && i.status !== intStatusFilter) return false;
+      if (q && !`${i.id} ${i.candidateName} ${i.jobTitle} ${i.round} ${i.interviewer}`.toLowerCase().includes(q)) {
+        return false;
+      }
+      return true;
+    });
+  }, [interviews, search, intStatusFilter]);
+
+  const filteredOffers = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return offers.filter((o) => {
+      if (offerStatusFilter !== 'All' && o.status !== offerStatusFilter) return false;
+      if (q && !`${o.id} ${o.candidateName} ${o.jobTitle} ${o.companyName} ${o.compensation}`.toLowerCase().includes(q)) {
+        return false;
+      }
+      return true;
+    });
+  }, [offers, search, offerStatusFilter]);
 
   if (!currentUser) return null;
 
@@ -110,6 +141,31 @@ export const AdminPipeline: React.FC = () => {
         subtitle="Schedule interview rounds, capture panel feedback, and issue trackable job offers."
         actions={
           <>
+            <button
+              type="button"
+              className="cc-btn-secondary py-1.5 text-xs"
+              disabled={tab === 'interviews' ? filteredInterviews.length === 0 : filteredOffers.length === 0}
+              onClick={() => {
+                if (tab === 'interviews') {
+                  downloadTextFile(
+                    buildInterviewsCsv(filteredInterviews),
+                    `careerconnect-interviews-${todayDateString()}.csv`,
+                    'text/csv;charset=utf-8;',
+                  );
+                  toast('success', 'Interviews CSV exported', `${filteredInterviews.length} row(s) exported.`);
+                } else {
+                  downloadTextFile(
+                    buildOffersCsv(filteredOffers),
+                    `careerconnect-offers-${todayDateString()}.csv`,
+                    'text/csv;charset=utf-8;',
+                  );
+                  toast('success', 'Offers CSV exported', `${filteredOffers.length} row(s) exported.`);
+                }
+              }}
+            >
+              <Download className="w-3.5 h-3.5" />
+              Export CSV
+            </button>
             <button type="button" onClick={() => setIntModalOpen(true)} className="cc-btn-secondary py-1.5 text-xs">
               <CalendarClock className="w-3.5 h-3.5" />
               Schedule Interview
@@ -122,33 +178,73 @@ export const AdminPipeline: React.FC = () => {
         }
       />
 
-      <div className="flex gap-2">
-        <button
-          type="button"
-          onClick={() => setTab('interviews')}
-          className={`px-3.5 py-1.5 rounded-lg text-xs font-bold ${
-            tab === 'interviews'
-              ? 'bg-charcoal text-white dark:bg-emeraldBrand'
-              : 'bg-white dark:bg-[#181E1B] border border-[#E4DFD4] dark:border-[#2C3530]'
-          }`}
-        >
-          Interviews ({interviews.length})
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab('offers')}
-          className={`px-3.5 py-1.5 rounded-lg text-xs font-bold ${
-            tab === 'offers'
-              ? 'bg-charcoal text-white dark:bg-emeraldBrand'
-              : 'bg-white dark:bg-[#181E1B] border border-[#E4DFD4] dark:border-[#2C3530]'
-          }`}
-        >
-          Offers ({offers.length})
-        </button>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => setTab('interviews')}
+            className={`px-3.5 py-1.5 rounded-lg text-xs font-bold ${
+              tab === 'interviews'
+                ? 'bg-charcoal text-white dark:bg-emeraldBrand'
+                : 'bg-white dark:bg-[#181E1B] border border-[#E4DFD4] dark:border-[#2C3530]'
+            }`}
+          >
+            Interviews ({filteredInterviews.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('offers')}
+            className={`px-3.5 py-1.5 rounded-lg text-xs font-bold ${
+              tab === 'offers'
+                ? 'bg-charcoal text-white dark:bg-emeraldBrand'
+                : 'bg-white dark:bg-[#181E1B] border border-[#E4DFD4] dark:border-[#2C3530]'
+            }`}
+          >
+            Offers ({filteredOffers.length})
+          </button>
+        </div>
+
+        <div className="flex gap-2">
+          <div className="relative sm:w-56">
+            <Search className="w-3.5 h-3.5 text-charcoal-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              className="cc-input pl-8 py-1.5 text-xs"
+              placeholder={tab === 'interviews' ? 'Search interviews...' : 'Search offers...'}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+          {tab === 'interviews' ? (
+            <select
+              className="cc-input py-1.5 text-xs w-36"
+              value={intStatusFilter}
+              onChange={(e) => setIntStatusFilter(e.target.value as InterviewStatus | 'All')}
+              aria-label="Filter interviews by status"
+            >
+              <option value="All">All Statuses</option>
+              <option value="Scheduled">Scheduled</option>
+              <option value="Completed">Completed</option>
+              <option value="Cancelled">Cancelled</option>
+            </select>
+          ) : (
+            <select
+              className="cc-input py-1.5 text-xs w-36"
+              value={offerStatusFilter}
+              onChange={(e) => setOfferStatusFilter(e.target.value as OfferStatus | 'All')}
+              aria-label="Filter offers by status"
+            >
+              <option value="All">All Statuses</option>
+              <option value="Draft">Draft</option>
+              <option value="Sent">Sent</option>
+              <option value="Accepted">Accepted</option>
+              <option value="Declined">Declined</option>
+            </select>
+          )}
+        </div>
       </div>
 
       {tab === 'interviews' ? (
-        interviews.length === 0 ? (
+        filteredInterviews.length === 0 ? (
           <EmptyState
             icon={<CalendarClock className="w-5 h-5" />}
             title="No interviews scheduled yet"
@@ -161,7 +257,7 @@ export const AdminPipeline: React.FC = () => {
           />
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {interviews.map((item) => (
+            {filteredInterviews.map((item) => (
               <div key={item.id} className="cc-card p-4 space-y-2.5">
                 <div className="flex items-start justify-between gap-2">
                   <div>
@@ -211,7 +307,7 @@ export const AdminPipeline: React.FC = () => {
             ))}
           </div>
         )
-      ) : offers.length === 0 ? (
+      ) : filteredOffers.length === 0 ? (
         <EmptyState
           icon={<Award className="w-5 h-5" />}
           title="No job offers created yet"
@@ -238,7 +334,7 @@ export const AdminPipeline: React.FC = () => {
                 </tr>
               </thead>
               <tbody>
-                {offers.map((offer) => (
+                {filteredOffers.map((offer) => (
                   <tr key={offer.id}>
                     <td className="cc-table-td font-mono text-xs">{offer.id}</td>
                     <td className="cc-table-td text-xs font-bold">{offer.candidateName}</td>
