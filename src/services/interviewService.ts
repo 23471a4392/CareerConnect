@@ -1,4 +1,5 @@
 import { Interview, InterviewMode, InterviewStatus } from '../types';
+import { escapeCsvCell } from '../utils/format';
 import { generateEntityId } from '../utils/id';
 import { isValidOptionalUrl } from '../utils/validation';
 import { assertAdmin, ensureDatabase, mutateDatabase } from './dbService';
@@ -106,4 +107,38 @@ export function updateInterviewFeedback(
 
     return { ...item };
   });
+}
+
+export function buildInterviewsCsv(interviews: Interview[]): string {
+  const headers = [
+    'Interview ID',
+    'Application ID',
+    'Candidate',
+    'Job Title',
+    'Company',
+    'Round',
+    'Scheduled At',
+    'Mode',
+    'Interviewer',
+    'Status',
+    'Rating',
+  ];
+  const rows = interviews.map((i) =>
+    [
+      i.id,
+      i.applicationId,
+      i.candidateName,
+      i.jobTitle,
+      i.companyName,
+      i.round,
+      i.scheduledAt,
+      i.mode,
+      i.interviewer,
+      i.status,
+      i.rating ?? '',
+    ]
+      .map(escapeCsvCell)
+      .join(','),
+  );
+  return [headers.join(','), ...rows].join('\n');
 }
