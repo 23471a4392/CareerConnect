@@ -4,12 +4,14 @@ import { clearMemoryStorageForTests } from '../data/storage';
 import { signIn } from '../services/authService';
 import { ensureDatabase } from '../services/dbService';
 import {
+  buildInterviewsCsv,
   getInterviewsForCandidate,
   scheduleInterview,
   updateInterviewFeedback,
 } from '../services/interviewService';
 import { getNotificationsForUser } from '../services/notificationService';
 import {
+  buildOffersCsv,
   createOffer,
   getOffersForCandidate,
   respondToOffer,
@@ -78,5 +80,13 @@ describe('interview scheduling and offer management', () => {
     expect(
       getNotificationsForUser(admin.id).some((n) => n.title === 'Offer Accepted'),
     ).toBe(true);
+
+    const intCsv = buildInterviewsCsv([updated]).split('\n');
+    expect(intCsv[0]).toContain('Interview ID,Application ID,Candidate');
+    expect(intCsv).toHaveLength(2);
+
+    const offerCsv = buildOffersCsv([accepted]).split('\n');
+    expect(offerCsv[0]).toContain('Offer ID,Application ID,Candidate');
+    expect(offerCsv).toHaveLength(2);
   });
 });

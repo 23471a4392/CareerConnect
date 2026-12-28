@@ -1,4 +1,5 @@
 import { JobOffer } from '../types';
+import { escapeCsvCell } from '../utils/format';
 import { generateEntityId } from '../utils/id';
 import { assertAdmin, assertJobSeeker, ensureDatabase, mutateDatabase } from './dbService';
 import { appendNotification, notifyAdmins } from './notificationService';
@@ -138,4 +139,34 @@ export function respondToOffer(
 
     return { ...offer };
   });
+}
+
+export function buildOffersCsv(offers: JobOffer[]): string {
+  const headers = [
+    'Offer ID',
+    'Application ID',
+    'Candidate',
+    'Job Title',
+    'Company',
+    'Compensation',
+    'Start Date',
+    'Expiry Date',
+    'Status',
+  ];
+  const rows = offers.map((o) =>
+    [
+      o.id,
+      o.applicationId,
+      o.candidateName,
+      o.jobTitle,
+      o.companyName,
+      o.compensation,
+      o.startDate,
+      o.expiryDate,
+      o.status,
+    ]
+      .map(escapeCsvCell)
+      .join(','),
+  );
+  return [headers.join(','), ...rows].join('\n');
 }
