@@ -306,6 +306,8 @@ export interface PortalSettings {
   defaultPosterFormat: PosterFormat;
   autoExpireJobs: boolean;
   deadlineReminderDays: number;
+  autoShortlistMinMatchPct?: number;
+  autoAckMessage?: string;
   themeMode: 'light' | 'dark';
   updatedAt: string;
 }
