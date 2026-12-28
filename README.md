@@ -34,13 +34,13 @@ CareerConnect is a local-first, full-featured job portal and recruitment managem
   - Live preview, **Download PNG**, **Share** (Web Share API with caption clipboard fallback), **Regenerate**, and Copy Link/Caption
 - **Manage Jobs**: Paginated Table & Card views (8/page), search/filters, **Clone as Draft**, **Bulk Actions** (Activate / Deactivate / Close / Delete), **Job Approval Workflow** (`Pending Review`, `Approved`, `Changes Requested` with audit logging), **Bulk CSV Job Importer** (RFC-4180 quoted CSV parser, row validation preview, downloadable sample template, imported as `Inactive` drafts), and **Export CSV**
 - **All Applications**: Paginated table (8/page), search/job/category/status filters, **Bulk Status Review** (`Under Review`, `Shortlisted`, `Rejected`), **Export CSV**, Candidate Profile review modal, inline **PDF Resume Preview & Download**, persisted **Admin Remarks**, Quick Accept / Quick Reject, and automatic candidate notifications
-- **Interviews & Offers Pipeline** (`/admin/pipeline`): Schedule interviews, capture mode/links/round/interviewer, mark Completed/Cancelled with ratings & feedback, and create/update job offers (`Draft`, `Sent`, `Accepted`, `Declined`)
+- **Interviews & Offers Pipeline** (`/admin/pipeline`): Search, status filters, CSV exports, schedule interviews, capture mode/links/round/interviewer, mark Completed/Cancelled with ratings & feedback, and create/update job offers (`Draft`, `Sent`, `Accepted`, `Declined`)
 - **In-App Messaging** (`/admin/messages`): Direct threaded communication between admins and candidates with `?userId=` deep-linking
 - **Job Seekers Management**: Paginated directory (8/page), search, filter by qualification/skills/status, inspect full profile + application history + resume, **Verified Profile** badge toggle (with audit log & notification), **Message Candidate** button, activate/deactivate accounts, **Export CSV**
 - **Categories & Skills Insights** (`/admin/taxonomy`): Demand vs. talent supply breakdown across job categories and required skills, **Shortages only** filter, and Categories/Skills CSV exports
-- **Activity Audit Logs** (`/admin/audit-logs`): Filterable chronological record of job, application, and account actions with **Export CSV**
+- **Activity Audit Logs** (`/admin/audit-logs`): Paginated (10/page), filterable chronological record of job, application, and account actions with clickable target deep-links and **Export CSV**
 - **Notifications Center**: Unread count in sidebar & topbar bell, search & type filters (`Applications & Status`, `Jobs & Alerts`, `Deadline Reminders`, `Accounts & Inquiries`), alerts for registrations, applications, withdrawals, profile updates, and contact inquiries
-- **Analytics & Reports**: Date range & category filters, **6-stage Recruitment Funnel** (`Applied → Reviewed → Shortlisted → Interviewed → Offered → Accepted`), 6 charts, **Print Report** (`@media print` styling), and **Export Filtered CSV**
+- **Analytics & Reports**: Quick date range presets (`Last 7/30/90 days`, `YTD`, `All time`), date range & category filters, **6-stage Recruitment Funnel** (`Applied → Reviewed → Shortlisted → Interviewed → Offered → Accepted`), 6 charts, **Print Report** (`@media print` styling), and **Export Filtered CSV**
 - **Settings**: Admin profile, poster defaults, auto-expire toggle, reminder window, **Workflow Automation** (configurable auto-shortlist match threshold & custom acknowledgement message), **Local Storage Health & Diagnostics** meter, password change, JSON backup export/import, and reset demo data
 
 ### 4. Job Seeker Dashboard (Clean Light Career Workspace)
@@ -95,7 +95,7 @@ Open the URL displayed by Vite (default `http://localhost:5173`).
 - `npm run dev` — Start development server
 - `npm run lint` — Run ESLint v9 checks
 - `npm run typecheck` — TypeScript strict type checking (`tsc -b --noEmit`)
-- `npm test` — Run Vitest suite (`18` test files, `52` tests)
+- `npm test` — Run Vitest suite (`20` test files, `57` tests)
 - `npm run build` — Production build to `dist/`
 - `npm run preview` — Serve the production build locally
 
@@ -113,7 +113,7 @@ src/
   context/      Reactive AppContext with live cross-tab `storage` synchronization
   components/   Reusable UI primitives, ErrorBoundary, CommandPalette, Pagination, layouts (Public/Admin/Seeker), shared modals & Poster Canvas
   pages/        public/, admin/, seeker/
-  tests/        18 automated Vitest unit & end-to-end workflow test suites (52 tests)
+  tests/        20 automated Vitest unit & end-to-end workflow test suites (57 tests)
 docs/
   DEVELOPER_ONBOARDING.md
   BACKEND_API_ROADMAP.md
