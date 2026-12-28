@@ -83,6 +83,13 @@ export interface NotificationPreferences {
   newCandidateAlerts: boolean;
 }
 
+export interface SavedJobCollection {
+  id: string;
+  name: string;
+  jobIds: string[];
+  createdAt: string;
+}
+
 export interface JobSeekerProfile {
   userId: string;
   fullName: string;
@@ -104,6 +111,7 @@ export interface JobSeekerProfile {
   portfolioUrl: string;
   bio: string;
   savedJobIds: string[];
+  savedCollections?: SavedJobCollection[];
   preferences: NotificationPreferences;
   updatedAt: string;
 }

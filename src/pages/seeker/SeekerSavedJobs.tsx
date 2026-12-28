@@ -1,19 +1,35 @@
-import React, { useMemo } from 'react';
-import { Bookmark } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { Bookmark, FolderPlus, Trash2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
-import { toggleSaveJob } from '../../services/jobService';
+import {
+  createSavedCollection,
+  deleteSavedCollection,
+  toggleJobInCollection,
+  toggleSaveJob,
+} from '../../services/jobService';
 import { JobCard } from '../../components/shared/JobCard';
-import { EmptyState, PageHeader } from '../../components/ui';
+import { ConfirmDialog, EmptyState, PageHeader } from '../../components/ui';
 
 export const SeekerSavedJobs: React.FC = () => {
   const { currentUser, currentProfile, jobs, applications, toast } = useApp();
+  const [selectedCollectionId, setSelectedCollectionId] = useState<string>('all');
+  const [newCollectionName, setNewCollectionName] = useState('');
+  const [deleteColTarget, setDeleteColTarget] = useState<{ id: string; name: string } | null>(null);
+
+  const collections = currentProfile?.savedCollections || [];
 
   const savedJobs = useMemo(() => {
     if (!currentProfile) return [];
-    const set = new Set(currentProfile.savedJobIds);
-    return jobs.filter((j) => set.has(j.id));
-  }, [jobs, currentProfile]);
+    const savedSet = new Set(currentProfile.savedJobIds);
+    if (selectedCollectionId === 'all') {
+      return jobs.filter((j) => savedSet.has(j.id));
+    }
+    const col = collections.find((c) => c.id === selectedCollectionId);
+    if (!col) return jobs.filter((j) => savedSet.has(j.id));
+    const colSet = new Set(col.jobIds);
+    return jobs.filter((j) => savedSet.has(j.id) && colSet.has(j.id));
+  }, [jobs, currentProfile, selectedCollectionId, collections]);
 
   const appliedIds = useMemo(
     () =>
@@ -23,43 +39,170 @@ export const SeekerSavedJobs: React.FC = () => {
     [applications, currentUser],
   );
 
-  if (!currentUser) return null;
+  if (!currentUser || !currentProfile) return null;
+
+  const handleCreateCollection = (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      const col = createSavedCollection(currentUser.id, newCollectionName);
+      setNewCollectionName('');
+      setSelectedCollectionId(col.id);
+      toast('success', 'Collection created', `"${col.name}" is ready for your saved roles.`);
+    } catch (err) {
+      toast('error', err instanceof Error ? err.message : 'Unable to create collection.');
+    }
+  };
 
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Saved Jobs"
-        subtitle={`${savedJobs.length} bookmarked opening${savedJobs.length === 1 ? '' : 's'} — saved jobs trigger deadline reminders before they close.`}
+        title="Saved Jobs & Collections"
+        subtitle={`${currentProfile.savedJobIds.length} bookmarked opening${currentProfile.savedJobIds.length === 1 ? '' : 's'} · Organize roles into custom collections`}
       />
+
+      {/* Collection Tabs + Quick Create */}
+      <div className="cc-card p-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setSelectedCollectionId('all')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+              selectedCollectionId === 'all'
+                ? 'bg-charcoal text-white dark:bg-emeraldBrand'
+                : 'bg-warm-100 dark:bg-[#232B27] text-charcoal-600 dark:text-[#C0C8C3] hover:bg-warm-200'
+            }`}
+          >
+            All Saved ({currentProfile.savedJobIds.length})
+          </button>
+          {collections.map((col) => (
+            <div key={col.id} className="inline-flex items-center">
+              <button
+                type="button"
+                onClick={() => setSelectedCollectionId(col.id)}
+                className={`px-3 py-1.5 rounded-l-lg text-xs font-bold transition-colors ${
+                  selectedCollectionId === col.id
+                    ? 'bg-emeraldBrand text-white'
+                    : 'bg-warm-100 dark:bg-[#232B27] text-charcoal-600 dark:text-[#C0C8C3] hover:bg-warm-200'
+                }`}
+              >
+                {col.name} ({col.jobIds.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setDeleteColTarget({ id: col.id, name: col.name })}
+                className="px-2 py-1.5 rounded-r-lg bg-warm-100 dark:bg-[#232B27] border-l border-[#DFDAD0] dark:border-[#34403A] text-charcoal-400 hover:text-[#A5352E]"
+                aria-label={`Delete collection ${col.name}`}
+                title={`Delete ${col.name}`}
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          ))}
+        </div>
+
+        <form onSubmit={handleCreateCollection} className="flex items-center gap-2 shrink-0">
+          <input
+            type="text"
+            value={newCollectionName}
+            onChange={(e) => setNewCollectionName(e.target.value)}
+            placeholder="New collection (e.g. Priority)"
+            className="cc-input py-1.5 text-xs w-48"
+          />
+          <button type="submit" className="cc-btn-secondary py-1.5 px-3 text-xs shrink-0">
+            <FolderPlus className="w-3.5 h-3.5" />
+            Create
+          </button>
+        </form>
+      </div>
 
       {savedJobs.length === 0 ? (
         <EmptyState
           icon={<Bookmark className="w-5 h-5" />}
-          title="No saved jobs yet"
-          description="Bookmark interesting jobs while browsing so you can review and apply later."
+          title={selectedCollectionId === 'all' ? 'No saved jobs yet' : 'No jobs in this collection'}
+          description={
+            selectedCollectionId === 'all'
+              ? 'Bookmark interesting jobs while browsing so you can review and apply later.'
+              : 'Assign saved jobs from "All Saved" into this collection using the folder toggles below each card.'
+          }
           action={
-            <Link to="/seeker/jobs" className="cc-btn-primary">
-              Browse Jobs
-            </Link>
+            selectedCollectionId === 'all' ? (
+              <Link to="/seeker/jobs" className="cc-btn-primary">
+                Browse Jobs
+              </Link>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setSelectedCollectionId('all')}
+                className="cc-btn-secondary"
+              >
+                Show All Saved
+              </button>
+            )
           }
         />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {savedJobs.map((job) => (
-            <JobCard
-              key={job.id}
-              job={job}
-              detailPath={`/seeker/jobs/${job.id}`}
-              saved
-              applied={appliedIds.has(job.id)}
-              onToggleSave={() => {
-                toggleSaveJob(currentUser.id, job.id);
-                toast('info', 'Removed from saved jobs');
-              }}
-            />
+            <div key={job.id} className="space-y-1.5">
+              <JobCard
+                job={job}
+                detailPath={`/seeker/jobs/${job.id}`}
+                saved
+                applied={appliedIds.has(job.id)}
+                onToggleSave={() => {
+                  toggleSaveJob(currentUser.id, job.id);
+                  toast('info', 'Removed from saved jobs');
+                }}
+              />
+              {collections.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5 px-1">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-charcoal-400">
+                    Collections:
+                  </span>
+                  {collections.map((col) => {
+                    const included = col.jobIds.includes(job.id);
+                    return (
+                      <button
+                        key={col.id}
+                        type="button"
+                        onClick={() => {
+                          const added = toggleJobInCollection(currentUser.id, col.id, job.id);
+                          toast(
+                            'success',
+                            added ? `Added to "${col.name}"` : `Removed from "${col.name}"`,
+                          );
+                        }}
+                        className={`px-2 py-0.5 rounded text-[10px] font-bold border transition-colors ${
+                          included
+                            ? 'bg-emeraldBrand-50 dark:bg-emeraldBrand/20 text-emeraldBrand-700 dark:text-[#7FD5B3] border-emeraldBrand-200 dark:border-emeraldBrand/40'
+                            : 'bg-white dark:bg-[#181E1B] text-charcoal-500 border-[#DFDAD0] dark:border-[#2C3530]'
+                        }`}
+                      >
+                        {included ? `✓ ${col.name}` : `+ ${col.name}`}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           ))}
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(deleteColTarget)}
+        onClose={() => setDeleteColTarget(null)}
+        onConfirm={() => {
+          if (!deleteColTarget) return;
+          deleteSavedCollection(currentUser.id, deleteColTarget.id);
+          if (selectedCollectionId === deleteColTarget.id) setSelectedCollectionId('all');
+          toast('info', 'Collection removed', 'Saved jobs remain inside All Saved.');
+          setDeleteColTarget(null);
+        }}
+        title="Delete Collection?"
+        description={`Delete the "${deleteColTarget?.name}" collection? Your saved jobs will remain bookmarked under All Saved.`}
+        confirmLabel="Delete Collection"
+      />
     </div>
   );
 };
